@@ -17,3 +17,9 @@ export function hostIdFor(u: { role: string; refId: string } | null | undefined,
   const inOffice = hosts.filter((h) => h.officeId === o)
   return (inOffice.find((h) => /admin/i.test(h.designation)) ?? inOffice[0])?.id ?? u.refId
 }
+
+/** Owner logins: pick which owner's portal to open. */
+const WKEY = 'tf-view-owner'
+export const useViewOwner = create<{ owner: string }>(() => ({ owner: (() => { try { return localStorage.getItem(WKEY) || '' } catch { return '' } })() }))
+export const setViewOwner = (owner: string) => { useViewOwner.setState({ owner }); try { localStorage.setItem(WKEY, owner) } catch { /* ignore */ } }
+export const ownerNameFor = (u: { role: string; refId: string } | null | undefined) => (u?.role === 'OWNER' ? useViewOwner.getState().owner || u.refId : '')

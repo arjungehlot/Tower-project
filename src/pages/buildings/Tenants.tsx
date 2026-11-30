@@ -8,7 +8,7 @@ import type { Tenant } from '@/types'
 export default function Tenants() {
   const nav = useNavigate(), offices = useDb((s) => s.offices)
   const industries = [...new Set(useDb.getState().tenants.map((t) => t.industry))].sort()
-  return <CrudPage<Tenant> title="Tenants / Companies" subtitle="Companies operating in the building" coll="tenants" entity="Tenant" label={(t) => t.name} searchText={(t) => `${t.name} ${t.contactPerson} ${t.industry} ${t.gst}`}
+  return <CrudPage<Tenant> title="Companies" subtitle="Companies operating in the building" coll="tenants" entity="Company" label={(t) => t.name} searchText={(t) => `${t.name} ${t.contactPerson} ${t.industry} ${t.gst}`}
     filters={[{ label: 'Industry', options: industries, pick: (t) => t.industry }, { label: 'Lease', options: ['Active', 'Inactive'], pick: (t) => t.leaseStatus }]} onRowClick={(t) => nav(`/tenants/${t.id}`)}
     columns={[{ key: 'n', header: 'Company', sort: (t) => t.name, render: (t) => <div className="flex items-center gap-2"><Avatar name={t.name} size={26} /><div><p className="font-semibold">{t.name}</p><p className="text-xxs text-muted">{t.industry}</p></div></div> },
       { key: 'c', header: 'Contact', sort: (t) => t.contactPerson, render: (t) => <div><p>{t.contactPerson}</p><p className="text-xxs text-muted">{t.phone}</p></div> }, { key: 'g', header: 'GST', render: (t) => t.gst, hideMobile: true },

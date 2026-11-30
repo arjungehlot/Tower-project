@@ -16,9 +16,9 @@ export interface Tower3DProps {
 const W = 340, D = 200, FH = 30, FT = 27, ROOM_H = 24, CORR = 20, CORE_W = 52
 const near = (target: number, cur: number) => target + 360 * Math.round((cur - target) / 360)
 
-function Box({ w, h, d, x = 0, y = 0, z = 0, sy, cls = '', fcls = '', style, top, front, label, onClick, onEnter, onLeave, only }: {
+function Box({ w, h, d, x = 0, y = 0, z = 0, sy, cls = '', fcls = '', style, top, front, label, lup, onClick, onEnter, onLeave, only }: {
   w: number; h: number; d: number; x?: number; y?: number; z?: number; sy?: number; cls?: string; fcls?: string; style?: CSSProperties
-  top?: ReactNode; front?: ReactNode; label?: ReactNode; onClick?: () => void; onEnter?: () => void; onLeave?: () => void; only?: 'top'
+  top?: ReactNode; front?: ReactNode; label?: ReactNode; lup?: number; onClick?: () => void; onEnter?: () => void; onLeave?: () => void; only?: 'top'
 }) {
   const f = (name: string, fw: number, fh: number, left: number, topPx: number, tf: string, kids?: ReactNode, extra?: CSSProperties) =>
     <i className={`t3-f t3-${name} ${fcls}`} style={{ width: fw, height: fh, left, top: topPx, transform: tf, ...extra }}>{kids}</i>
@@ -31,7 +31,7 @@ function Box({ w, h, d, x = 0, y = 0, z = 0, sy, cls = '', fcls = '', style, top
         {f('left', d, h, -d / 2, -h, `rotateY(-90deg) translateZ(${w / 2}px)`)}
       </>}
       {f('top', w, d, -w / 2, -h / 2 - d / 2, `rotateX(90deg) translateZ(${h / 2}px)`, top)}
-      {label && <div className="t3-bill" style={{ '--by': `${-h - 3}px`, maxWidth: Math.max(60, w * 0.98) } as CSSProperties}>{label}</div>}
+      {label && <div className="t3-bill" style={{ '--by': `${-h - 15 - (lup ?? 0)}px`, fontSize: Math.max(6.5, Math.min(11, w * 0.22)) } as CSSProperties}>{label}</div>}
     </div>
   )
 }
@@ -158,12 +158,16 @@ export function Tower3D({ towers, floors, offices, tenantName, live, onOpenOffic
                   {/* floor plan (only for the focused floor) */}
                   {focused && <>
                     <Plane w={W - CORE_W - 12} d={CORR * 2} x={CORE_W / 2 + 1} z={0} y={-FT - 0.6} cls="t3-corr" />
-                    <Box w={CORE_W - 4} h={ROOM_H + 8} d={64} x={-W / 2 + CORE_W / 2 + 2} y={-FT} z={0} fcls="t3-core" top={<span className="t3-core-t">LIFT</span>} />
+                    <Box w={CORE_W - 4} h={ROOM_H + 8} d={60} x={-W / 2 + CORE_W / 2 + 2} y={-FT} z={-D / 2 + 34} fcls="t3-core" top={<span className="t3-core-t">LIFT</span>} />
+                    {/* L-shaped staircase: landing in the bottom-left corner, walk up the bottom-row flight, turn at the landing, keep climbing toward the lift side */}
+                    <Box w={22} h={15} d={22} x={-157} y={-FT} z={80} fcls="t3-stairs" />
+                    {[0, 1, 2, 3].map((n) => <Box key={`sa${n}`} w={22} h={18.5 + n * 3.5} d={9} x={-157} y={-FT} z={64.5 - n * 9} fcls="t3-stairs" />)}
+                    {[0, 1, 2].map((n) => <Box key={`sb${n}`} w={9} h={11 - n * 3.5} d={22} x={-141.5 + n * 9} y={-FT} z={80} fcls="t3-stairs" />)}
                     {rooms.map((r, k) => {
                       const lv = live.get(r.o.id), sel = r.o.id === officeId, cls = roomCls(r.o, lv)
                       return <Box key={r.o.id} w={r.w} h={ROOM_H} d={r.d} x={r.x} y={-FT} z={r.z} sy={roomsOn ? 1 : 0.001} cls={`t3-room ${cls} ${sel ? 'sel' : ''} ${view === 'office' && !sel ? 'fade' : ''}`}
                         style={{ transitionDelay: roomsOn ? `${k * 60}ms` : '0ms' }} onClick={() => clickRoom(r.o.id)}
-                        label={<><i /><b>{r.o.number}</b></>} />
+                        label={<><i /><b>{r.o.number}</b></>} lup={r.w < 46 && k % 2 ? 12 : 0} />
                     })}
                   </>}
                 </div>
@@ -203,7 +207,7 @@ export function Tower3D({ towers, floors, offices, tenantName, live, onOpenOffic
         {view !== 'tower' && <div className="t3-card"><div className="t3-h">{floor?.name} · offices</div>
           <div className="t3-list">{rooms.map((r) => <button key={r.o.id} className={`t3-row ${r.o.id === officeId ? 'on' : ''}`} onClick={() => clickRoom(r.o.id)}><span className="n">{r.o.number}</span><span>{tenantName(r.o.tenantId) ?? '—'}</span><span className="s">{live.get(r.o.id)?.inside ? 'visitor inside' : live.get(r.o.id)?.pending ? 'visitor waiting' : r.o.status}</span></button>)}</div></div>}
         {selOffice && <div className="t3-card"><div className="t3-h">Office {selOffice.number}</div>
-          <div className="t3-kv"><div><small>Tenant</small><span>{tenantName(selOffice.tenantId) ?? 'Vacant'}</span></div><div><small>Status</small><span>{selOffice.status}</span></div><div><small>Area</small><span>{selOffice.area.toLocaleString('en-IN')} sqft</span></div><div><small>Type</small><span>{selOffice.type}</span></div><div><small>Visitors</small><span>{(live.get(selOffice.id)?.inside ?? 0)} in · {(live.get(selOffice.id)?.pending ?? 0)} waiting</span></div></div>
+          <div className="t3-kv"><div><small>Company</small><span>{tenantName(selOffice.tenantId) ?? 'Vacant'}</span></div><div><small>Status</small><span>{selOffice.status}</span></div><div><small>Area</small><span>{selOffice.area.toLocaleString('en-IN')} sqft</span></div><div><small>Type</small><span>{selOffice.type}</span></div><div><small>Visitors</small><span>{(live.get(selOffice.id)?.inside ?? 0)} in · {(live.get(selOffice.id)?.pending ?? 0)} waiting</span></div></div>
           <div className="t3-act"><button className="p" onClick={() => onOpenOffice?.(selOffice.id)}>Open office →</button></div></div>}
         <div className="t3-card"><div className="t3-legend">{[['#4ade80', 'Occupied'], ['#cbd5e1', 'Vacant'], ['#fbbf24', 'Visitor waiting'], ['#60a5fa', 'Visitor inside'], ['#f87171', 'Maintenance'], ['#c084fc', 'Reserved']].map(([c, l]) => <span key={l}><i style={{ background: c }} />{l}</span>)}</div></div>
       </aside>

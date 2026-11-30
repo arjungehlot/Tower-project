@@ -7,12 +7,14 @@ import { CommandPalette } from '@/components/layout/CommandPalette'
 import { ResolvedTicketPrompt } from '@/components/business/ResolvedTicketPrompt'
 import { DemoPanel } from '@/components/layout/DemoPanel'
 import { ErrorBoundary, LoadingState } from '@/components/ui'
+import { useAutoReject } from '@/hooks/useAutoReject'
 import { storage } from '@/services/storageService'
 
 /** Shell used by admin, supervisor, office and staff roles — navigation differs per role. */
 export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(storage.get<boolean>('collapsed') ?? false), [mobile, setMobile] = useState(false), [palette, setPalette] = useState(false)
   const loc = useLocation()
+  useAutoReject()
   useEffect(() => { storage.set('collapsed', collapsed) }, [collapsed])
   useEffect(() => { const h = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((p) => !p) } }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h) }, [])
   return (

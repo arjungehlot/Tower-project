@@ -26,6 +26,8 @@ export function assign(id: string, empId: string) {
   s.patch('tickets', id, { status: 'ASSIGNED', assignedEmployeeId: empId, taskId: task.id, timeline: [...t.timeline, { at: nowIso(), label: `Assigned to ${emp.name}` }] })
   const msg = tpl('New maintenance ticket #{{ticket}} has been assigned to you. Priority: {{priority}}.', { ticket: t.code, priority: t.priority })
   sendMessage({ channel: 'whatsapp', recipient: emp.name, contact: emp.phone, subject: '', message: msg, type: 'Ticket assignment', related: t.id, relatedLabel: t.code })
+  const offN = { category: 'Ticket', title: 'Ticket assigned', body: `${t.code}: ${t.subject} has been assigned to ${emp.name}.`, link: `/tickets/${t.id}`, officeId: t.officeId }
+  notify({ ...offN, roles: [] }); notify({ ...offN, roles: ['OWNER'] })
   auditLog(`assigned Ticket #${t.code} to ${emp.name}`, 'Tickets', t.code); s.toast(`Ticket assigned to ${emp.name.split(' ')[0]}.`)
 }
 export function confirmClose(id: string, rating: number) {

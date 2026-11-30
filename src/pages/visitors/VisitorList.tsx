@@ -7,6 +7,7 @@ import { LiveDuration } from '@/components/business/VisitorCard'
 import { useVisitors } from '@/hooks/useVisitors'
 import { useLookups } from '@/hooks/useLookups'
 import { useMe } from '@/hooks/useMe'
+import { downloadCsv } from '@/utils/helpers'
 import { useDb } from '@/store/db'
 import { PURPOSES } from '@/utils/constants'
 import { fmtTime, isToday } from '@/utils/dateUtils'
@@ -35,7 +36,7 @@ export default function VisitorList({ mode = 'all' }: { mode?: 'all' | 'gate' | 
     <PageHeader title={title} subtitle={sub} actions={can('visitors', 'create') && <Button variant="primary" icon={<Plus size={14} />} onClick={() => nav('/visitor/register')}>{me?.role.startsWith('OFFICE') ? 'Invite visitor' : 'Register visitor'}</Button>} />
     <DataTable rows={rows} rowKey={(v) => v.id} onRowClick={(v) => nav(`/visitors/${v.id}`)} exportName={`visitors-${mode}`} selectable
       searchText={(v) => `${v.name} ${v.mobile} Office ${L.officeNo(v.officeId)} ${L.host(v.hostId)?.name}`}
-      bulk={(ids, clear) => <Button size="sm" onClick={() => { useDb.getState().toast(`${ids.length} visitor(s) exported`, 'info'); clear() }}>Export {ids.length}</Button>}
+      bulk={(ids, clear) => <Button size="sm" onClick={() => { downloadCsv('visitors-selected', rows.filter((v) => ids.includes(v.id)).map((v) => ({ Name: v.name, Mobile: v.mobile, Company: L.officeTenant(v.officeId)?.name ?? '', Office: L.officeNo(v.officeId), Host: L.host(v.hostId)?.name ?? '', Purpose: v.purpose, Status: v.status, Requested: v.requestedAt, Entry: v.entryAt, Exit: v.exitAt }))); useDb.getState().toast(`${ids.length} visitor(s) exported`, 'info'); clear() }}>Export {ids.length}</Button>}
       filters={<>
         <input type="date" aria-label="Date" className="input !w-32" value={f.date} onChange={(e) => set('date', e.target.value)} />
         <Select aria-label="Office" className="!w-28" value={f.office} onChange={(e) => set('office', e.target.value)} options={offs} placeholder="Office" />

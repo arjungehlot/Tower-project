@@ -6,7 +6,7 @@ import { ago } from '@/utils/dateUtils'
 
 const MOD: Record<string, { icon: JSX.Element; tone: string }> = {
   Visitors: { icon: <UserRoundCheck size={13} />, tone: 'bg-info/15 text-info' }, Tickets: { icon: <Ticket size={13} />, tone: 'bg-warn/15 text-warn' }, Tasks: { icon: <ClipboardList size={13} />, tone: 'bg-ok/15 text-ok' },
-  Offices: { icon: <Building2 size={13} />, tone: 'bg-vis/15 text-vis' }, Tenants: { icon: <Users size={13} />, tone: 'bg-brand/15 text-brand' }, Settings: { icon: <Settings2 size={13} />, tone: 'bg-subtle text-muted' },
+  Offices: { icon: <Building2 size={13} />, tone: 'bg-vis/15 text-vis' }, Companies: { icon: <Users size={13} />, tone: 'bg-brand/15 text-brand' }, Tenants: { icon: <Users size={13} />, tone: 'bg-brand/15 text-brand' }, Settings: { icon: <Settings2 size={13} />, tone: 'bg-subtle text-muted' },
 }
 export function ActivityFeed({ limit = 8, bodyClass = 'max-h-[300px]' }: { limit?: number; bodyClass?: string }) {
   const logs = useDb((s) => s.auditLogs)

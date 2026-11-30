@@ -26,7 +26,17 @@ export function create(d: NewTask) {
 function setStatus(id: string, status: TaskStatus, label: string, extra: Partial<Task> = {}, ticketStatus?: 'IN_PROGRESS' | 'WAITING' | 'RESOLVED' | 'ASSIGNED') {
   const t = get(id)
   db().patch('tasks', id, { status, timeline: tl(t, label), ...extra })
-  if (t.ticketId && ticketStatus) { const tk = db().tickets.find((x) => x.id === t.ticketId); if (tk) db().patch('tickets', tk.id, { status: ticketStatus, timeline: [...tk.timeline, { at: nowIso(), label }] }) }
+  if (t.ticketId && ticketStatus) {
+    const tk = db().tickets.find((x) => x.id === t.ticketId)
+    if (tk) {
+      db().patch('tickets', tk.id, { status: ticketStatus, timeline: [...tk.timeline, { at: nowIso(), label }] })
+      if (tk.status !== ticketStatus && (ticketStatus === 'RESOLVED' || ticketStatus === 'IN_PROGRESS')) {
+        const [title, body] = ticketStatus === 'RESOLVED' ? ['Ticket resolved — please confirm', `${tk.code}: ${tk.subject} has been resolved. Confirm and rate the service.`] : ['Work started on your ticket', `${tk.code}: ${tk.subject} — our staff has started work.`]
+        notify({ category: 'Ticket', title, body, link: `/tickets/${tk.id}`, roles: [], officeId: tk.officeId })
+        notify({ category: 'Ticket', title, body, link: `/tickets/${tk.id}`, roles: ['OWNER'], officeId: tk.officeId })
+      }
+    }
+  }
   if (t.assignedEmployeeId) refreshStatus(t.assignedEmployeeId)
   auditLog(`${label} — ${t.code}`, 'Tasks', t.code)
   const sup = db().users.find((u) => u.refId === t.supervisorId)

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -35,10 +35,11 @@ export default function VisitorRegister() {
   const [step, setStep] = useState(0), [photo, setPhoto] = useState(''), [created, setCreated] = useState<Visitor | null>(null), [photoErr, setPhotoErr] = useState(false)
   const lock = isOffice ? { className: 'pointer-events-none opacity-60', tabIndex: -1 } : {}
   const w = watch(), cfg = useDb((s) => s.settings[0].visitor)
+  useEffect(() => { if (!cfg.requireId && !String(getValues('idNumber') || '').trim()) setValue('idNumber', 'Not collected') }, [cfg.requireId, step])
   const fl = useMemo(() => floors.filter((f) => f.towerId === w.towerId), [floors, w.towerId])
   const of = useMemo(() => offices.filter((o) => o.floorId === w.floorId && o.tenantId), [offices, w.floorId])
   const hs = useMemo(() => officeEmployees.filter((h) => h.officeId === w.officeId), [officeEmployees, w.officeId])
-  const next = async () => { if (!isOffice && step === 0 && cfg.requirePhoto && !photo) { setPhotoErr(true); return } setPhotoErr(false); if (await trigger(STEPS[step].fields)) setStep(step + 1) }
+  const next = async () => { if (!isOffice && step === 0 && cfg.requirePhoto && !photo) { setPhotoErr(true); return } setPhotoErr(false); if (await trigger(STEPS[step].fields.filter((k) => cfg.requireId || (k !== 'idType' && k !== 'idNumber')))) setStep(step + 1) }
   const submit = handleSubmit((d) => {
     const v = vs.register({ ...d, photo, count: Number(d.count) }, 'Gate 1')
     if (isOffice) vs.approve(v.id) // invited by host → pre-approved
@@ -75,8 +76,8 @@ export default function VisitorRegister() {
                 <Field label="Full name *" error={errors.name?.message} className="col-span-2"><Input {...register('name')} placeholder="e.g. Rahul Sharma" autoFocus /></Field>
                 <Field label="Mobile *" error={errors.mobile?.message}><Input {...register('mobile')} inputMode="numeric" maxLength={10} placeholder="98XXXXXXXX" /></Field>
                 <Field label="Email" error={errors.email?.message}><Input {...register('email')} type="email" /></Field>
-                <Field label="ID type *" error={errors.idType?.message}><Select {...register('idType')} options={ID_TYPES} /></Field>
-                <Field label="ID number *" error={errors.idNumber?.message}><Input {...register('idNumber')} /></Field>
+                <Field label={`ID type${cfg.requireId ? ' *' : ''}`} error={errors.idType?.message}><Select {...register('idType')} options={ID_TYPES} /></Field>
+                <Field label={`ID number${cfg.requireId ? ' *' : ''}`} error={errors.idNumber?.message}><Input {...register('idNumber')} /></Field>
                 <Field label="Purpose *" error={errors.purpose?.message} className="col-span-2"><Select {...register('purpose')} options={PURPOSES} /></Field>
               </div></div>}
             {step === 1 && !isOffice && <div className="grid grid-cols-2 gap-3">

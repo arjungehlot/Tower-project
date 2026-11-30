@@ -6,9 +6,11 @@ import { DemoPanel } from '@/components/layout/DemoPanel'
 import { Avatar, ErrorBoundary } from '@/components/ui'
 import { useDb } from '@/store/db'
 import { useMe } from '@/hooks/useMe'
+import { useAutoReject } from '@/hooks/useAutoReject'
 
 /** Minimal, large-target layout for the security desk (tablet-first). No admin navigation. */
 export default function GuardLayout() {
+  useAutoReject()
   const { me } = useMe(), nav = useNavigate(), { theme, setTheme, logout } = useDb()
   return (
     <div className="flex min-h-full flex-col">

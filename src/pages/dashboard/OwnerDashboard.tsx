@@ -1,3 +1,4 @@
+import { currency } from '@/utils/constants'
 import { useNavigate } from 'react-router-dom'
 import { Building2, CheckCheck, CircleDot, DoorOpen, Ticket } from 'lucide-react'
 import { Avatar, Card, Pill, Dash, type PillTone } from '@/components/ui'
@@ -14,7 +15,7 @@ const th = 'px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wid
 
 /** Office-owner portal — read-only overview of the owner's offices and the tickets raised from them. */
 export default function OwnerDashboard() {
-  const nav = useNavigate(), L = useLookups(), { me, ownedIds } = useMe(), offices = useDb((s) => s.offices), tickets = useDb((s) => s.tickets)
+  const nav = useNavigate(), L = useLookups(), { ownerName, ownedIds } = useMe(), offices = useDb((s) => s.offices), tickets = useDb((s) => s.tickets)
   const mine = offices.filter((o) => ownedIds.includes(o.id)).sort((a, b) => a.number.localeCompare(b.number))
   const tks = tickets.filter((t) => ownedIds.includes(t.officeId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const n = (...st: string[]) => tks.filter((t) => st.includes(t.status)).length
@@ -27,7 +28,7 @@ export default function OwnerDashboard() {
   return <>
     <div className="mb-3 flex items-center gap-3">
       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand"><Building2 size={19} /></span>
-      <div><h1 className="text-[17px] font-bold leading-tight tracking-tight">Welcome, {me?.name.split(' ')[0]}</h1><p className="text-[11.5px] text-muted">Owner portal · {me?.refId}</p></div>
+      <div><h1 className="text-[17px] font-bold leading-tight tracking-tight">Welcome, {ownerName.split(' ')[0]}</h1><p className="text-[11.5px] text-muted">Owner portal · {ownerName} · {ownedIds.length} offices</p></div>
     </div>
     <div className="mb-3 grid grid-cols-2 gap-3 xl:grid-cols-4">{K.map(([l, v, ic, tc, sub]) => <div key={l} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-3.5 py-2.5 shadow-card">
       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tc}`}>{ic}</span><div className="min-w-0"><p className="truncate text-[11px] text-muted">{l}</p><p className="text-xl font-semibold leading-tight tabular-nums">{v}</p><p className="truncate text-[11px] text-muted">{sub}</p></div></div>)}</div>
@@ -45,10 +46,11 @@ export default function OwnerDashboard() {
 
       <div className="space-y-3">
         <Card title="Status overview"><div className="space-y-2">{Object.keys(TL).map((k) => <div key={k}><div className="flex justify-between text-xs"><span className="text-muted">{TL[k]}</span><span className="font-medium tabular-nums">{n(k)}</span></div><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-subtle"><div className={`h-full rounded-full ${BAR[k]}`} style={{ width: `${tks.length ? (n(k) / tks.length) * 100 : 0}%` }} /></div></div>)}</div></Card>
-        <Card title="My offices" pad={false}><table className="w-full text-xs"><thead><tr className="border-b border-line"><th className={th}>Office</th><th className={th}>Occupant</th><th className={th}>Lease</th></tr></thead>
+        <Card title="My offices" pad={false} action={<span className="rounded-full bg-subtle px-2 py-0.5 text-[10.5px] font-semibold text-muted">{mine.length}</span>}><div className="max-h-[250px] overflow-y-auto"><table className="w-full text-xs"><thead className="sticky top-0 bg-surface"><tr className="border-b border-line"><th className={th}>Office</th><th className={th}>Occupant</th><th className={th}>Rent</th><th className={th}>Lease</th></tr></thead>
           <tbody className="divide-y divide-line/60">{mine.map((o) => { const left = o.tenantId ? daysUntil(o.leaseEnd) : null; return <tr key={o.id} onClick={() => nav(`/offices/${o.id}`)} className="cursor-pointer transition-colors hover:bg-subtle/60">
-            <td className="whitespace-nowrap px-3 py-1.5 font-medium">{o.number}</td><td className="max-w-[140px] truncate px-3 py-1.5">{o.tenantId ? L.tenant(o.tenantId)?.name : <span className="text-muted">Vacant</span>}</td>
-            <td className={`whitespace-nowrap px-3 py-1.5 ${left !== null && left < 60 ? 'text-warn' : 'text-muted'}`}>{left === null ? '—' : left < 0 ? 'Expired' : `in ${left}d`}</td></tr> })}</tbody></table></Card>
+            <td className="whitespace-nowrap px-3 py-1.5 font-medium">{o.number} <span className="text-[10.5px] font-normal text-faint">{L.tower(o.towerId)?.name.replace('Tower ', 'T-')}</span></td><td className="max-w-[140px] truncate px-3 py-1.5">{o.tenantId ? L.tenant(o.tenantId)?.name : <span className="text-muted">Vacant</span>}</td>
+            <td className="whitespace-nowrap px-3 py-1.5 text-muted">{o.rent ? currency(o.rent) : '—'}</td>
+            <td className={`whitespace-nowrap px-3 py-1.5 ${left !== null && left < 60 ? 'text-warn' : 'text-muted'}`}>{left === null ? '—' : left < 0 ? 'Expired' : `in ${left}d`}</td></tr> })}</tbody></table></div></Card>
       </div>
     </div>
   </>

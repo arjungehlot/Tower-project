@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { UserCog, Bell, Building2, ChevronRight, Menu, Moon, Plus, Search, Sun, LogOut, User, UserRoundCheck, Ticket, ShieldAlert, CheckCheck, Settings2, BellOff, CreditCard, ClipboardList, DoorOpen, Users, Building } from 'lucide-react'
 import { useDb } from '@/store/db'
-import { useViewAs, setViewAs, setViewOffice } from '@/store/viewAs'
+import { useViewAs, setViewAs, setViewOffice, setViewOwner } from '@/store/viewAs'
 import { useMe } from '@/hooks/useMe'
 import { visibleTo, markRead, markAllRead } from '@/services/notificationService'
 import { Avatar, Dropdown, Badge } from '@/components/ui'
@@ -22,6 +22,16 @@ function StaffSwitcher() {
     </select>
   </label>
 }
+function OwnerSwitcher() {
+  const offices = useDb((s) => s.offices), { ownerName } = useMe()
+  const owners = [...new Set(offices.map((o) => o.ownerName).filter(Boolean))].sort()
+  return <label className="relative" title="Open any owner's portal (demo, until backend login is ready)">
+    <User size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-brand" />
+    <select aria-label="View as owner" value={ownerName} onChange={(e) => setViewOwner(e.target.value)} className="input !h-7 !w-44 rounded-full !pl-7 text-[11.5px] font-medium sm:!w-52">
+      {owners.map((n) => <option key={n} value={n}>{n} · {offices.filter((o) => o.ownerName === n).length} office(s)</option>)}
+    </select>
+  </label>
+}
 function OfficeSwitcher() {
   const offices = useDb((s) => s.offices), hosts = useDb((s) => s.officeEmployees), tenants = useDb((s) => s.tenants), towers = useDb((s) => s.towers), { officeId } = useMe()
   const list = offices.filter((o) => hosts.some((h) => h.officeId === o.id))
@@ -32,7 +42,7 @@ function OfficeSwitcher() {
     </select>
   </label>
 }
-const LABELS: Record<string, string> = { dashboard: 'Dashboard', visitors: 'Visitors', visitor: 'Visitors', register: 'Register', live: 'Live', tickets: 'Tickets', tasks: 'Tasks', staff: 'Staff', offices: 'Offices', tenants: 'Tenants', towers: 'Towers', floors: 'Floors', notifications: 'Notifications', reports: 'Reports', analytics: 'Analytics', settings: 'Settings', 'audit-logs': 'Audit Logs', users: 'Users', roles: 'Permissions', whatsapp: 'WhatsApp', emails: 'Email Logs', office: 'Office', 'my-work': 'My Work', profile: 'Profile', leases: 'Leases', assets: 'Assets', maintenance: 'Maintenance', documents: 'Documents', emergency: 'Emergency', ratings: 'Ratings', supervisors: 'Supervisors', tracking: 'Tracking', history: 'History', gate: 'Gate Entries', availability: 'Availability', mine: 'My Tickets' }
+const LABELS: Record<string, string> = { dashboard: 'Dashboard', visitors: 'Visitors', visitor: 'Visitors', register: 'Register', live: 'Live', tickets: 'Tickets', tasks: 'Tasks', staff: 'Staff', offices: 'Offices', tenants: 'Companies', towers: 'Towers', floors: 'Floors', notifications: 'Notifications', reports: 'Reports', analytics: 'Analytics', settings: 'Settings', 'audit-logs': 'Audit Logs', users: 'Users', roles: 'Permissions', whatsapp: 'WhatsApp', emails: 'Email Logs', office: 'Office', 'my-work': 'My Work', profile: 'Profile', leases: 'Leases', assets: 'Assets', maintenance: 'Maintenance', documents: 'Documents', emergency: 'Emergency', ratings: 'Ratings', supervisors: 'Supervisors', tracking: 'Tracking', history: 'History', gate: 'Gate Entries', availability: 'Availability', mine: 'My Tickets' }
 export function Topbar({ openMenu, openSearch }: { openMenu: () => void; openSearch: () => void }) {
   const { me, officeId } = useMe(), loc = useLocation(), nav = useNavigate()
   const { theme, setTheme, logout, towers, towerFilter, setTowerFilter, notifications } = useDb()
@@ -54,7 +64,7 @@ export function Topbar({ openMenu, openSearch }: { openMenu: () => void; openSea
     { label: 'Assign Task', icon: <ClipboardList size={14} />, onClick: () => nav('/tasks?new=1'), hidden: !['SUPER_ADMIN', 'ADMIN', 'SUPERVISOR'].includes(me.role) },
     { label: 'Add Office', icon: <DoorOpen size={14} />, onClick: () => nav('/offices?new=1'), hidden: !isAdm },
     { label: 'Add Staff', icon: <Users size={14} />, onClick: () => nav('/staff?new=1'), hidden: !isAdm },
-    { label: 'Add Tenant', icon: <Building size={14} />, onClick: () => nav('/tenants?new=1'), hidden: !isAdm },
+    { label: 'Add Company', icon: <Building size={14} />, onClick: () => nav('/tenants?new=1'), hidden: !isAdm },
   ]
   const rl = ROLE_LABEL[me.role]
   return (
@@ -70,6 +80,7 @@ export function Topbar({ openMenu, openSearch }: { openMenu: () => void; openSea
       </button>
       {me.role === 'STAFF' && <StaffSwitcher />}
       {me.role.startsWith('OFFICE') && <OfficeSwitcher />}
+      {me.role === 'OWNER' && <OwnerSwitcher />}
       {isAdm && towers.length > 1 && <label className="relative hidden md:block"><Building2 size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-brand" /><select aria-label="Select tower" value={towerFilter} onChange={(e) => setTowerFilter(e.target.value)} className="input !h-7 !w-32 rounded-full !pl-7 text-[11.5px] font-medium"><option value="all">All towers</option>{towers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
       {create.some((c) => !c.hidden) && <Dropdown trigger={<button className="inline-flex h-7 items-center gap-1 rounded-full bg-gradient-to-b from-brand to-brand-strong px-3 text-xs font-semibold text-white shadow-sm shadow-brand/30 hover:brightness-110 dark:text-slate-900"><Plus size={14} /><span className="hidden sm:inline">Create</span></button>} items={create} />}
       <div className="relative" ref={bellRef}>

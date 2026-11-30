@@ -4,6 +4,8 @@ export const MODULES = ['visitors', 'tickets', 'tasks', 'staff', 'offices', 'ten
 export type Module = (typeof MODULES)[number]
 const ALL: Action[] = ['view', 'create', 'update', 'delete', 'approve', 'reject', 'exit', 'assign', 'close', 'rate']
 const A = (...a: Action[]) => a
+/** Rent, maintenance charges and deposits are private to the office owner — never shown to building admins. */
+export const canSeeRent = (r?: Role | null) => r === 'OWNER'
 export const PERMISSIONS: Record<Role, Partial<Record<Module, Action[]>>> = {
   SUPER_ADMIN: Object.fromEntries(MODULES.map((m) => [m, ALL])),
   ADMIN: { visitors: ALL, tickets: ALL, tasks: ALL, staff: ALL, offices: ALL, tenants: ALL, towers: ALL, reports: A('view'), settings: A('view', 'update'), users: A('view', 'create', 'update'), audit: A('view') },

@@ -24,8 +24,8 @@ export default function Offices() {
       { key: 's', header: 'Status', sort: (o) => o.status, render: (o) => <StatusBadge status={o.status} /> }]}
     fields={[{ name: 'number', label: 'Office number', required: true }, { name: 'floorId', label: 'Floor', type: 'select', required: true, options: floors.map((f) => ({ value: f.id, label: `${L.tower(f.towerId)?.name} · Floor ${f.number}` })) },
       { name: 'status', label: 'Status', type: 'select', required: true, options: OFFICE_STATUSES }, { name: 'type', label: 'Type', type: 'select', options: OFFICE_TYPES }, { name: 'area', label: 'Area (sqft)', type: 'number', min: 1 },
-      { name: 'tenantId', label: 'Company / Tenant', type: 'select', options: tenants.map((t) => ({ value: t.id, label: t.name })) }, { name: 'ownerName', label: 'Owner' }, { name: 'contactPerson', label: 'Contact person' }, { name: 'contactNumber', label: 'Contact number', type: 'tel' }, { name: 'email', label: 'Email', type: 'email' },
-      { name: 'leaseStart', label: 'Lease start', type: 'date' }, { name: 'leaseEnd', label: 'Lease end', type: 'date' }, { name: 'rent', label: 'Monthly rent (₹)', type: 'number' }, { name: 'deposit', label: 'Security deposit (₹)', type: 'number' }, { name: 'maintenanceCharge', label: 'Maintenance charge (₹)', type: 'number' }, { name: 'notes', label: 'Notes', type: 'textarea' }]}
+      { name: 'tenantId', label: 'Company', type: 'select', options: tenants.map((t) => ({ value: t.id, label: t.name })) }, { name: 'ownerName', label: 'Owner' }, { name: 'contactPerson', label: 'Contact person' }, { name: 'contactNumber', label: 'Contact number', type: 'tel' }, { name: 'email', label: 'Email', type: 'email' },
+      { name: 'leaseStart', label: 'Lease start', type: 'date' }, { name: 'leaseEnd', label: 'Lease end', type: 'date' }, { name: 'notes', label: 'Notes', type: 'textarea' }]}
     transform={(v) => ({ ...v, towerId: L.floor(v.floorId as string)?.towerId ?? '' })}
     make={(v) => ({ id: uid('of'), ...v } as unknown as Office)} />
 }

@@ -17,7 +17,7 @@ export const NAV: NavSection[] = [
     { label: 'Towers', to: '/towers', icon: Building2, roles: ADM },
     { label: 'Floors', to: '/floors', icon: Layers, roles: ADM },
     { label: 'Offices', to: '/offices', icon: DoorOpen, roles: [...ADM, ...SUP] },
-    { label: 'Tenants / Companies', to: '/tenants', icon: Building, roles: ADM },
+    { label: 'Companies', to: '/tenants', icon: Building, roles: ADM },
     { label: 'Lease Management', to: '/leases', icon: FileText, roles: ADM },
   ] },
   { title: 'Security', items: [

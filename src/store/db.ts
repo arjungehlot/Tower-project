@@ -60,6 +60,9 @@ function loadDb(): Db {
     db.tasks = tasksR.map((t) => { const r = fix.get(t.id); if (t.rating || !r) return t; const at = new Date().toISOString(); return { ...t, rating: { quality: r, speed: r, professionalism: r, cleanliness: r, overall: r, comment: 'Rated by office on ticket confirmation' }, verifiedAt: t.verifiedAt || at, verifiedBy: t.verifiedBy || 'office', timeline: [...t.timeline, { at, label: `Office rated ${r}/5` }] } })
     storage.set('tasks', db.tasks)
   }
+  // 'Tenant' was renamed to 'Company' in the UI.
+  const dc = db.documents as { entity: string }[]
+  if (dc.some((d) => d.entity === 'Tenant')) { db.documents = dc.map((d) => (d.entity === 'Tenant' ? { ...d, entity: 'Company' } : d)); storage.set('documents', db.documents) }
   return db as unknown as Db
 }
 
