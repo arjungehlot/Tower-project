@@ -13,7 +13,7 @@ export const NAV: NavSection[] = [
     { label: 'My Work', to: '/my-work', icon: ClipboardList, roles: STF },
   ] },
   { title: 'Building', items: [
-    { label: '3D Tower View', to: '/tower-3d', icon: Boxes, roles: [...ADM, ...SUP] },
+    { label: 'Tower View', to: '/tower-3d', icon: Boxes, roles: [...ADM, ...SUP] },
     { label: 'Towers', to: '/towers', icon: Building2, roles: ADM },
     { label: 'Floors', to: '/floors', icon: Layers, roles: ADM },
     { label: 'Offices', to: '/offices', icon: DoorOpen, roles: [...ADM, ...SUP] },

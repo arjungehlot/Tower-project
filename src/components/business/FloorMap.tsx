@@ -8,12 +8,13 @@ import type { Office } from '@/types'
 export function useOfficeLive() {
   const visitors = useDb((s) => s.visitors)
   return useMemo(() => {
-    const m = new Map<string, { pending: number; inside: number }>()
-    visitors.forEach((v) => { if (v.status === 'PENDING' || v.status === 'APPROVED' || v.status === 'INSIDE') { const c = m.get(v.officeId) ?? { pending: 0, inside: 0 }; v.status === 'INSIDE' ? c.inside++ : c.pending++; m.set(v.officeId, c) } })
+    const m = new Map<string, { pending: number; inside: number; lastExit?: number }>()
+    visitors.forEach((v) => { if (v.status === 'EXITED' && v.exitAt) { const c = m.get(v.officeId) ?? { pending: 0, inside: 0 }, t = new Date(v.exitAt).getTime(); if (!c.lastExit || t > c.lastExit) c.lastExit = t; m.set(v.officeId, c) }
+      if (v.status === 'PENDING' || v.status === 'APPROVED' || v.status === 'INSIDE') { const c = m.get(v.officeId) ?? { pending: 0, inside: 0 }; v.status === 'INSIDE' ? c.inside++ : c.pending++; m.set(v.officeId, c) } })
     return m
   }, [visitors])
 }
-export function officeTone(o: Office, live?: { pending: number; inside: number }) {
+export function officeTone(o: Office, live?: { pending: number; inside: number; lastExit?: number }) {
   if (live?.inside) return 'bg-info text-white border-info'
   if (live?.pending) return 'bg-warn text-white border-warn'
   return { Occupied: 'bg-ok/15 text-ok border-ok/30', Vacant: 'bg-subtle text-faint border-line', Reserved: 'bg-vis/10 text-vis border-vis/30', 'Under Maintenance': 'bg-bad/10 text-bad border-bad/30' }[o.status]
