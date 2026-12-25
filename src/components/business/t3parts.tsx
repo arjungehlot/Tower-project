@@ -1,9 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react'
 
 /* shared 3D building blocks: x → right, y → down (up is negative), z → towards the viewer */
-export function Box({ w, h, d, x = 0, y = 0, z = 0, sy, cls = '', fcls = '', style, top, front, back, label, lup, onClick, onEnter, onLeave, only, kids }: {
+export function Box({ w, h, d, x = 0, y = 0, z = 0, sy, cls = '', fcls = '', style, top, front, back, right, label, lup, onClick, onEnter, onLeave, only, kids }: {
   w: number; h: number; d: number; x?: number; y?: number; z?: number; sy?: number; cls?: string; fcls?: string; style?: CSSProperties
-  top?: ReactNode; front?: ReactNode; back?: ReactNode; label?: ReactNode; lup?: number; onClick?: () => void; onEnter?: () => void; onLeave?: () => void; only?: 'top'; kids?: ReactNode
+  top?: ReactNode; front?: ReactNode; back?: ReactNode; right?: ReactNode; label?: ReactNode; lup?: number; onClick?: () => void; onEnter?: () => void; onLeave?: () => void; only?: 'top'; kids?: ReactNode
 }) {
   const f = (name: string, fw: number, fh: number, left: number, topPx: number, tf: string, kids?: ReactNode, extra?: CSSProperties) =>
     <i className={`t3-f t3-${name} ${fcls}`} style={{ width: fw, height: fh, left, top: topPx, transform: tf, ...extra }}>{kids}</i>
@@ -12,7 +12,7 @@ export function Box({ w, h, d, x = 0, y = 0, z = 0, sy, cls = '', fcls = '', sty
       {only !== 'top' && <>
         {f('front', w, h, -w / 2, -h, `translateZ(${d / 2}px)`, front)}
         {f('back', w, h, -w / 2, -h, `rotateY(180deg) translateZ(${d / 2}px)`, back)}
-        {f('right', d, h, -d / 2, -h, `rotateY(90deg) translateZ(${w / 2}px)`)}
+        {f('right', d, h, -d / 2, -h, `rotateY(90deg) translateZ(${w / 2}px)`, right)}
         {f('left', d, h, -d / 2, -h, `rotateY(-90deg) translateZ(${w / 2}px)`)}
       </>}
       {f('top', w, d, -w / 2, -h / 2 - d / 2, `rotateX(90deg) translateZ(${h / 2}px)`, top)}

@@ -122,9 +122,20 @@ export const OfficeScene = memo(function OfficeScene({ w, d, id, number, company
     {/* windows with the city outside (left wall) */}
     {[-0.3, 0, 0.3].map((f) => <V key={f} w={Do * 0.24} h={58} x={-Wo / 2 + 0.8} y={-14} z={Do * f} ry={90} cls="t3-owin"><i className="t3-mull" /></V>)}
     {/* back wall: company sign, whiteboard, clock, frames */}
-    <V w={Math.min(160, Wo * 0.46)} h={15} x={0} y={-66} z={-Do / 2 + 0.8} cls="t3-osign"><b>{company ?? (on ? 'Company' : 'Available')}</b><small>Office {number}</small></V>
+    {(() => {
+      const name = company ?? (on ? 'Company' : 'Available'), sw = Math.round(Math.min(164, Wo * 0.56)), sh = 29
+      const mark = name.split(/\s+/).filter(Boolean).slice(0, 2).map((t) => t[0]).join('').toUpperCase()
+      // the wall face itself is 4x larger and scaled down, so the browser draws the lettering sharp
+      const size = Math.min(46, Math.floor((sw * 4 - 150) / Math.max(1, name.length * 0.56)))
+      return <V w={sw * 4} h={sh * 4} cls="t3-osign" style={{ transformOrigin: '50% 100%', transform: `translate3d(0px,-57px,${-Do / 2 + 1.2}px) scale(.25)` }}>
+        <span className="t3-plate" style={{ '--bh': hs(name) % 360 } as CSSProperties}>
+          <span className="t3-logo">{mark}</span>
+          <span className="t3-names"><b style={{ fontSize: size }}>{name}</b><small>Office {number}</small></span>
+        </span>
+      </V>
+    })()}
     <V w={74} h={38} x={-Wo * 0.22} y={-18} z={-Do / 2 + 0.8} cls="t3-wboard" />
-    <V w={15} h={15} x={Wo * 0.3} y={-60} z={-Do / 2 + 0.8} cls="t3-clock" />
+    <V w={15} h={15} x={Wo * 0.37} y={-60} z={-Do / 2 + 0.8} cls="t3-clock" />
     <V w={22} h={15} x={Wo * 0.12} y={-40} z={-Do / 2 + 0.8} cls="t3-frame f1" /><V w={14} h={19} x={Wo * 0.22} y={-36} z={-Do / 2 + 0.8} cls="t3-frame f2" />
     {/* shelf, plants, water cooler */}
     <Box w={12} h={56} d={52} x={-Wo / 2 + 7} z={Do * 0.18} fcls="t3-shelf" />

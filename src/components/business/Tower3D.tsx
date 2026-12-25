@@ -34,13 +34,15 @@ const PHASES: [Phase | 'auto', string][] = [['auto', 'Auto'], ['sunrise', 'Sunri
 const phaseAt = (d: Date): Phase => { const h = d.getHours() + d.getMinutes() / 60; return h < 5.5 || h >= 19 ? 'night' : h < 7.5 ? 'sunrise' : h < 16.5 ? 'day' : 'sunset' }
 
 /** Windows (cabins) on the front / back face of one floor: lit with people at desks (chair, table, PC) when occupied, dark glass when not. */
-const Cabins = memo(function Cabins({ rooms, side, staff, people }: { rooms: Room[]; side: 'front' | 'back'; staff: (id: string) => number; people: boolean }) {
-  return <>{rooms.filter((r) => (side === 'front' ? r.z > 0 : r.z < 0)).map((r) => {
-    const on = r.o.status === 'Occupied', left = side === 'front' ? r.x - r.w / 2 + W / 2 : W / 2 - (r.x + r.w / 2), h = hs(r.o.id)
-    const sit = on && people ? Math.min(3, Math.max(1, staff(r.o.id))) : 0, slot = (r.w - 4) / Math.max(1, sit)
-    return <span key={r.o.id} className={`t3-cab ${on ? 'on' : 'off'}`} style={{ left, width: r.w }}>
+const Cabins = memo(function Cabins({ rooms, side, staff, people }: { rooms: Room[]; side: 'front' | 'back' | 'right'; staff: (id: string) => number; people: boolean }) {
+  const maxX = Math.max(...rooms.map((r) => r.x))
+  return <>{rooms.filter((r) => (side === 'right' ? r.x > maxX - 1 : side === 'front' ? r.z > 0 : r.z < 0)).map((r) => {
+    const cw = side === 'right' ? r.d : r.w
+    const on = r.o.status === 'Occupied', left = side === 'right' ? D / 2 - (r.z + r.d / 2) : side === 'front' ? r.x - r.w / 2 + W / 2 : W / 2 - (r.x + r.w / 2), h = hs(r.o.id)
+    const sit = on && people ? Math.min(3, Math.max(1, staff(r.o.id))) : 0, slot = (cw - 4) / Math.max(1, sit)
+    return <span key={r.o.id} className={`t3-cab ${on ? 'on' : 'off'}`} style={{ left, width: cw }}>
       {Array.from({ length: sit }, (_, k) => <i key={k} className={`t3-ws pc${(h + k * 3) % 5}`} style={{ left: 2 + k * slot + (slot - 8) / 2 }} />)}
-      {sit >= 2 && h % 2 === 0 && <i className={`t3-pp walk pc${(h + 2) % 5}`} style={{ left: 3, '--rng': `${Math.max(6, r.w - 12)}px`, animationDuration: `${10 + (h % 5)}s`, animationDelay: `-${(h % 7) * 1.3}s` } as CSSProperties}><b /></i>}
+      {sit >= 2 && h % 2 === 0 && <i className={`t3-pp walk pc${(h + 2) % 5}`} style={{ left: 3, '--rng': `${Math.max(6, cw - 12)}px`, animationDuration: `${10 + (h % 5)}s`, animationDelay: `-${(h % 7) * 1.3}s` } as CSSProperties}><b /></i>}
     </span>
   })}</>
 })
@@ -53,6 +55,8 @@ const CARS: { lane: 'a' | 'b'; dur: number; delay: number; c: number }[] = [
   { lane: 'a', dur: 34, delay: 0, c: 0 }, { lane: 'a', dur: 34, delay: -12, c: 2 }, { lane: 'a', dur: 34, delay: -23, c: 4 },
   { lane: 'b', dur: 42, delay: -5, c: 1 }, { lane: 'b', dur: 42, delay: -26, c: 3 }, { lane: 'b', dur: 42, delay: -35, c: 5 }]
 const SHOPS = [['Brew & Co', 'cafe'], ['QuickMart', 'mart'], ['FreshBake', 'bake'], ['MediPlus', 'pharma'], ['StyleCut', 'salon'], ['ByteStore', 'tech']] as const
+/** the land is one big disc: centre z and radius */
+const GROUND_Z = -500, GROUND_R = 2700
 const GATE_X = 110, WALL_X = 352, WALL_Z = 275
 
 /** Compound: boundary wall with entry / exit gates, parking, shops, garden, ring road and traffic. */
@@ -69,7 +73,7 @@ const Landscape = memo(function Landscape() {
     <div className="t3-box" style={{ transform: `translate3d(${x}px,-22px,${WALL_Z}px)` }}><span className={`t3-gsign ${kind}`}><b>GATE {n}</b><small>{kind === 'entry' ? 'ENTRY' : 'EXIT'}</small></span></div>
   </Fragment>
   return <>
-    <Plane w={2800} d={2800} x={0} z={-300} y={3} cls="t3-ground" />
+    <Plane w={GROUND_R * 2} d={GROUND_R * 2} x={0} z={GROUND_Z} y={3} cls="t3-ground" />
     {/* outer street + gate aprons */}
     <Plane w={2600} d={40} x={0} z={WALL_Z + 55} y={2.5} cls="t3-road h" />
     <Plane w={44} d={34} x={-GATE_X} z={WALL_Z + 18} y={2.3} cls="t3-road a" /><Plane w={44} d={34} x={GATE_X} z={WALL_Z + 18} y={2.3} cls="t3-road a" />
@@ -88,7 +92,7 @@ const Landscape = memo(function Landscape() {
     {[-1, 1].map((sd) => <Plane key={`b${sd}`} w={74} d={22} x={sd * 190} z={-D / 2 - 40} y={1.2} cls="t3-bed alt" />)}
     {/* franchise shops */}
     {[-1, 1].flatMap((sd) => [0, 1, 2].map((k) => { const [name, kind] = SHOPS[(sd < 0 ? 0 : 3) + k], x = sd * (100 + k * 56)
-      return <Box key={name} w={50} h={17} d={26} x={x} z={D / 2 + 86} fcls={`t3-shop ${kind}`} front={<><span className="t3-awn" /><span className="t3-shwin" /></>} label={<><i /><b>{name}</b></>} lup={k % 2 ? 11 : 0} top={<i className="t3-shroof" />} /> }))}
+      return <Box key={name} w={50} h={17} d={26} x={x} z={D / 2 + 86} cls={`t3-shop ${kind}`} fcls={`t3-shop ${kind}`} front={<><span className="t3-awn" /><span className="t3-shwin" /></>} label={<><i /><b>{name}</b></>} lup={k % 2 ? 7 : -4} top={<i className="t3-shroof" />} /> }))}
     {/* parking: cars on the right, bikes on the left */}
     <Plane w={76} d={340} x={250} z={-20} y={2.1} cls="t3-lot car" /><Plane w={62} d={340} x={-258} z={-20} y={2.1} cls="t3-lot bike" />
     {slotsCar.map((i) => <div key={`pc${i}`} className="t3-box" style={{ transform: `translate3d(${242 + ((hs(`o${i}`) % 3) - 1)}px,0,${-182 + i * 13.4}px)` }}><Box w={17} h={4.5} d={8} y={-1} fcls={`t3-car cc${hs(`k${i}`) % 6}`} /><Box w={9} h={3.4} d={7} x={-1} y={-5.5} only="top" fcls="t3-cabin" /></div>)}
@@ -110,7 +114,12 @@ const Landscape = memo(function Landscape() {
   </>
 })
 
-const SKY: [number, number, number, number][] = Array.from({ length: 16 }, (_, i) => { const k = hs(`sky${i}`); return [-1250 + i * 165 + (k % 40), -1180 - ((k >> 3) % 90), 56 + (k % 34), 110 + ((k >> 5) % 150)] as [number, number, number, number] })
+/** Distant skyline: a cluster of tall towers on the left (4), on the right (6) and a hazy back row behind the colony. [x, z, w, h] */
+const SKY: [number, number, number, number][] = [
+  [-1010, -140, 92, 300], [-1150, -430, 84, 250], [-1020, -720, 100, 340], [-1290, -260, 78, 210],
+  [1000, -90, 96, 280], [1130, -380, 86, 340], [1010, -660, 98, 260], [1280, -200, 80, 230], [1260, -560, 94, 310], [1150, -900, 88, 220],
+  ...Array.from({ length: 9 }, (_, i) => { const k = hs(`sky${i}`); return [-1300 + i * 330 + (k % 40), -1380 - ((k >> 3) % 90), 70 + (k % 34), 130 + ((k >> 5) % 130)] as [number, number, number, number] }),
+]
 const COLONY_X = 700
 const FAR_CARS: { x0: number; z0: number; x1: number; z1: number; r: number; dur: number; delay: number; c: number }[] = [
   { x0: -1100, z0: -620, x1: 1100, z1: -620, r: 0, dur: 60, delay: 0, c: 1 }, { x0: 1100, z0: -600, x1: -1100, z1: -600, r: 180, dur: 70, delay: -20, c: 3 },
@@ -169,10 +178,14 @@ const InnerCore = memo(function InnerCore({ n, show, lite }: { n: number; show: 
         {(lite ? [0] : [0, 1]).map((p) => <div key={p} className="t3-box t3-climb" style={{ '--y0': `${y0}px`, '--z0': `${zs}px`, '--y1': `${y1}px`, '--z1': `${ze}px`, '--cx': `${X + (p ? 5 : -5)}px`, animationDuration: `${16 + ((i * 3 + p * 5) % 6)}s`, animationDelay: `-${(i * 5 + p * 9) % 17}s`, animationDirection: p ? 'alternate-reverse' : 'alternate' } as CSSProperties}><span className={`t3-walker pc${(i + p * 2) % 5}`} /></div>)}
       </Fragment>
     })}
+    {/* solid interior walls behind the stairs / lifts, so the landscape no longer shows through the building */}
+    <i className="t3-f t3-iwall" style={{ width: D - 4, height: H, left: -(D - 4) / 2, top: -H, transform: `translate3d(${-W / 2 + CORE_W + 2}px,0,0) rotateY(-90deg)` }} />
+    <i className="t3-f t3-iwall s" style={{ width: CORE_W, height: H, left: -CORE_W / 2, top: -H, transform: `translate3d(${-W / 2 + CORE_W / 2 + 1}px,0,${-D / 2 + 2}px)` }} />
+    <i className="t3-f t3-iwall s" style={{ width: CORE_W, height: H, left: -CORE_W / 2, top: -H, transform: `translate3d(${-W / 2 + CORE_W / 2 + 1}px,0,${D / 2 - 2}px) rotateY(180deg)` }} />
     <Box w={46} h={H} d={58} x={LX} z={LZ} fcls="t3-shaft" />
     {[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([a, b]) => <Box key={`sp${a}${b}`} w={2.5} h={H} d={2.5} x={LX + a * 23} z={LZ + b * 29} fcls="t3-xcol" />)}
     {[0, 1].map((k) => <div key={`lf${k}`} className="t3-box t3-lift" style={{ '--lx': `${LX + (k ? 11 : -11)}px`, '--lz': `${LZ}px`, '--base': '-3px', '--mid': `${-3 - Math.round(n / 2) * FH}px`, '--top': `${-3 - (n - 1) * FH}px`, animationDuration: `${26 + k * 9}s`, animationDelay: `-${k * 13}s` } as CSSProperties}>
-      <Box w={19} h={24} d={24} fcls="t3-liftcar" front={<span className="t3-ldoor" />} /><span className={`t3-walker pc${k * 3}`} style={{ marginLeft: -3 }} /><span className={`t3-walker pc${k + 1}`} style={{ marginLeft: 4 }} />
+      <Box w={20} h={27} d={30} fcls="t3-liftcar" front={<span className="t3-ldoor" />} /><span className={`t3-walker pc${k * 3}`} style={{ marginLeft: -3 }} /><span className={`t3-walker pc${k + 1}`} style={{ marginLeft: 4 }} />
     </div>)}
   </div>
 })
@@ -208,6 +221,7 @@ export function Tower3D({ towers, floors, offices, tenantName, live, onOpenOffic
   const [op, setOp] = useState(40)
   const [oz, setOz] = useState(1)
   const [lite, setLite] = useState(false)
+  const [fs, setFs] = useState(false)
   const [visible, setVisible] = useState(true)
   const [pan, setPan] = useState({ x: 0, z: 0 })
   const [dragging, setDragging] = useState(false)
@@ -267,7 +281,7 @@ export function Tower3D({ towers, floors, offices, tenantName, live, onOpenOffic
 
   /* ── drag to orbit (tower view) ── */
   const onDown = (e: React.PointerEvent) => {
-    if ((view !== 'tower' && view !== 'office') || (e.target as HTMLElement).closest('.t3-tod,.t3-updn,.t3-ctrl')) return
+    if ((view !== 'tower' && view !== 'office') || (e.target as HTMLElement).closest('.t3-tod,.t3-updn,.t3-ctrl,.t3-fs')) return
     moved.current = false; drag.current = { x: e.clientX, y: e.clientY, yaw: view === 'office' ? oy : yawRef.current, look: view === 'office' ? op : lookRef.current, px: panRef.current.x, pz: panRef.current.z, pan: e.button === 2 || e.shiftKey, moved: false }; setDragging(true)
   }
   const onMove = (e: React.PointerEvent) => {
@@ -301,18 +315,33 @@ export function Tower3D({ towers, floors, offices, tenantName, live, onOpenOffic
   const worldStyle: CSSProperties = { transform: `translate3d(${-cam.fx}px,${-cam.fy}px,${-cam.fz}px)`, transition: worldTransition }
   const useAnim = switching || view !== 'tower'
   const faceFront = Math.cos((cam.ry * Math.PI) / 180) > -0.05
-  const hz = sh * 0.5 - 1500 * Math.tan((Math.abs(cam.rx) * Math.PI) / 180)
+  const faceRight = Math.sin((cam.ry * Math.PI) / 180) < 0.05
+  // screen y where the land ends in the viewing direction: the distant skyline is placed exactly there, so it stands on the ground
+  const hz = (() => {
+    const a = (cam.ry * Math.PI) / 180, p = (Math.abs(cam.rx) * Math.PI) / 180, ux = Math.sin(a), uz = -Math.cos(a), oz0 = cam.fz - GROUND_Z
+    const b = cam.fx * ux + oz0 * uz, R = -b + Math.sqrt(Math.max(0, b * b - (cam.fx ** 2 + oz0 ** 2) + (GROUND_R * 0.97) ** 2)), Y = 3 - cam.fy
+    return sh * 0.5 + ((sh * 0.02 + cam.s * (Y * Math.cos(p) - R * Math.sin(p))) * 1500) / (1500 + Y * Math.sin(p) + R * Math.cos(p))
+  })()
 
   const occ = (fid: string) => { const l = offices.filter((o) => o.floorId === fid); return { n: l.length, occ: l.filter((o) => o.tenantId).length } }
   const hov = hoverFloor ? tFloors.find((f) => f.id === hoverFloor) : null
   const selOffice = room?.o
+  useEffect(() => {
+    const on = () => setFs(!!document.fullscreenElement && document.fullscreenElement === stageRef.current)
+    document.addEventListener('fullscreenchange', on); return () => document.removeEventListener('fullscreenchange', on)
+  }, [])
+  const toggleFs = () => {
+    const el = stageRef.current; if (!el) return
+    if (document.fullscreenElement) void document.exitFullscreen?.()
+    else if (el.requestFullscreen) void el.requestFullscreen().catch(() => undefined)
+  }
 
   if (!tower) return null
   return (
     <div className="t3">
       <div ref={stageRef} className={`t3-stage t3-ph-${phase} ${view !== 'tower' || !visible ? 't3-calm' : ''} ${dragging ? 'drag t3-moving' : ''} ${view === 'office' ? 't3-inside' : ''} ${lite ? 't3-lite' : ''}`} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={onUp} onContextMenu={(e) => { if (view === 'tower') e.preventDefault() }} onClickCapture={(e) => { if (moved.current) { e.stopPropagation(); moved.current = false } }}>
         <span className="t3-stars" /><span className="t3-orb" />
-        {view === 'tower' && <span className="t3-hz" style={{ top: hz - 70, height: Math.max(sh - hz + 80, 120) }}><i className="t3-city" /><i className="t3-hills" /></span>}
+        {view === 'tower' && <span className="t3-hz" style={{ top: hz - 84, height: Math.max(sh - hz + 90, 120) }}><i className="t3-city" /><i className="t3-hills" /></span>}
         <span className="t3-cloud" style={{ width: 150, height: 26, top: '12%', animationDuration: '70s' }} />
         <span className="t3-cloud" style={{ width: 110, height: 20, top: '26%', animationDuration: '95s', animationDelay: '-40s', opacity: .6 }} />
         <span className="t3-cloud" style={{ width: 190, height: 30, top: '6%', animationDuration: '120s', animationDelay: '-80s', opacity: .5 }} />
@@ -336,7 +365,8 @@ export function Tower3D({ towers, floors, offices, tenantName, live, onOpenOffic
                   onClick={(e) => { if (!above && !below && view === 'tower') { e.stopPropagation(); toFloor(f.id) } else if (below) { e.stopPropagation(); toFloor(f.id) } }}
                   onMouseEnter={() => setHoverFloor(f.id)} onMouseLeave={() => setHoverFloor(null)}>
                   <Box w={W} h={FT} d={D} fcls={`t3-glass ${i % 2 ? 'alt' : ''}`}
-                    front={<><Cabins rooms={roomsByFloor.get(f.id) ?? []} side="front" staff={staffOf} people={!lite && faceFront} />{i === 0 ? <><span className="t3-door" style={{ position: 'absolute', left: W / 2 - 34, bottom: 0, width: 68, height: FT - 2 }} /></> : i === Math.min(N - 1, 2) ? <span className="t3-sign" style={{ position: 'absolute', left: W / 2 - 80, top: 3, width: 160, height: FT - 7, borderRadius: 3 }}>{tower.name}</span> : undefined}</>} back={<Cabins rooms={roomsByFloor.get(f.id) ?? []} side="back" staff={staffOf} people={!lite && !faceFront} />} />
+                    front={<><Cabins rooms={roomsByFloor.get(f.id) ?? []} side="front" staff={staffOf} people={!lite && faceFront} />{i === 0 ? <><span className="t3-door" style={{ position: 'absolute', left: W / 2 - 34, bottom: 0, width: 68, height: FT - 2 }} /></> : i === Math.min(N - 1, 2) ? <span className="t3-sign" style={{ position: 'absolute', left: W / 2 - 80, top: 3, width: 160, height: FT - 7, borderRadius: 3 }}>{tower.name}</span> : undefined}</>} back={<Cabins rooms={roomsByFloor.get(f.id) ?? []} side="back" staff={staffOf} people={!lite && !faceFront} />}
+                    right={<Cabins rooms={roomsByFloor.get(f.id) ?? []} side="right" staff={staffOf} people={!lite && faceRight} />} />
 
                   {/* floor plan (only for the focused floor) */}
                   {focused && <>
@@ -377,6 +407,7 @@ export function Tower3D({ towers, floors, offices, tenantName, live, onOpenOffic
           <span className="t3-chip dark">{view === 'tower' ? (hov ? `${hov.name} · ${occ(hov.id).occ}/${occ(hov.id).n} occupied · click to enter` : `${tower.name} · ${N} floors — drag to look around · scroll = height · right-drag / Shift+drag = move · Ctrl+scroll = zoom`) : view === 'floor' ? `${floor?.name} · click an office for details` : `Office ${selOffice?.number}${selOffice && tenantName(selOffice.tenantId) ? ' · ' + tenantName(selOffice.tenantId) : ''} — drag to look around · scroll to zoom`}</span>
         </div>
         <div className="t3-tod" onPointerDown={(e) => e.stopPropagation()}>{PHASES.map(([k, l]) => <button key={k} className={tod === k ? 'on' : ''} onClick={() => setTod(k)} title={k === 'auto' ? `Follows your clock (now: ${phaseAt(clock)})` : l}>{l}</button>)}<button className={lite ? 'on lite' : 'lite'} title='Lite mode for slow computers: hides the far colony / skyline and the people at desks, and stops the traffic' onClick={() => setLite((v) => !v)}>⚡ Lite</button></div>
+        <button className="t3-fs" title={fs ? 'Exit full screen (Esc)' : 'Full screen'} onPointerDown={(e) => e.stopPropagation()} onClick={toggleFs}>{fs ? '⤡ Exit full screen' : '⛶ Full screen'}</button>
         {view === 'tower' && <div className="t3-updn" onPointerDown={(e) => e.stopPropagation()}><button title="Camera up" onClick={() => setLook((l) => Math.min(1, l + 0.2))}>▲</button><i><b style={{ height: `${look * 100}%` }} /></i><button title="Camera down (ground level)" onClick={() => setLook((l) => Math.max(0, l - 0.2))}>▼</button><button title="Zoom in" onClick={() => setZoom((z) => Math.min(2.6, z * 1.2))}>+</button><button title="Zoom out" onClick={() => setZoom((z) => Math.max(0.45, z / 1.2))}>−</button><button title="Reset view" onClick={() => { setYaw(48); setLook(0.1); setZoom(1); setPan({ x: 0, z: 0 }) }}>⟲</button></div>}
         {view !== 'tower' && <div className="t3-ctrl" style={{ right: 14, top: 14 }}>
           {view === 'office' && <button className="t3-btn" onClick={backToFloor}>← Floor plan</button>}
