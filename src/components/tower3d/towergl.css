@@ -9,7 +9,15 @@
 .tgl-tag { position: absolute; left: 0; top: 0; z-index: 3; display: flex; align-items: center; gap: 5px; padding: 3px 8px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, .92); color: #1e293b; font: 500 11px/1.3 Inter, system-ui, sans-serif; box-shadow: 0 1px 4px rgba(15, 23, 42, .28); cursor: pointer; white-space: nowrap; }
 .tgl-tag:hover { background: #fff; } .tgl-tag i { width: 7px; height: 7px; border-radius: 50%; } .tgl-tag.guide { background: #1d4ed8; color: #fff; pointer-events: none; z-index: 4; } .tgl-tag.guide i { background: #fff !important; }
 .tgl-cap { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); z-index: 4; padding: 8px 16px; border-radius: 8px; background: rgba(15, 23, 42, .78); color: #fff; font: 500 14px Inter, system-ui, sans-serif; pointer-events: none; max-width: 80%; text-align: center; }
-.tgl-cap button { margin-left: 12px; padding: 4px 11px; border: 0; border-radius: 6px; background: #fff; color: #0f172a; font: 500 12px Inter, system-ui, sans-serif; cursor: pointer; pointer-events: auto; }
+/* film look while the visitor travels: wide-screen bars, soft vignette, title in the lower bar */
+.tgl-film { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .5s; background: radial-gradient(ellipse at 50% 46%, transparent 52%, rgba(4, 8, 18, .5) 100%), linear-gradient(180deg, rgba(20, 50, 84, .1), rgba(255, 178, 96, .07)); }
+.tgl-film i { position: absolute; left: 0; right: 0; height: 11.5%; background: #05070b; transition: transform .7s cubic-bezier(.2, .7, .2, 1); } .tgl-film i:first-child { top: 0; transform: translateY(-100%); } .tgl-film i:last-child { bottom: 0; transform: translateY(100%); }
+.film .tgl-film { opacity: 1; } .film .tgl-film i { transform: none !important; }
+.film .t3-hud, .film .tgl-env, .film .t3-fs { display: none; }
+.tgl-title { position: absolute; left: 28px; bottom: 0; height: 11.5%; z-index: 4; display: flex; align-items: center; gap: 14px; color: #f4f1ea; font-family: Inter, system-ui, sans-serif; pointer-events: none; animation: tgl-in .7s ease-out; }
+.tgl-title small { font-size: 13px; font-weight: 400; color: #a9b0bd; } .tgl-title b { font-size: 21px; font-weight: 500; letter-spacing: -.005em; font-variant-numeric: tabular-nums; }
+@keyframes tgl-in { from { opacity: 0; transform: translateX(-10px); } }
+.tgl-skip { position: absolute; right: 24px; bottom: 5.75%; transform: translateY(50%); z-index: 5; padding: 7px 15px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 8px; background: transparent; color: #fff; font: 500 13px Inter, system-ui, sans-serif; cursor: pointer; } .tgl-skip:hover { background: rgba(255, 255, 255, .14); }
 .tgl-shots { position: absolute; right: 14px; top: 14px; z-index: 5; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(255, 255, 255, .92); box-shadow: 0 2px 10px rgba(15, 23, 42, .18); }
 .tgl-shots button, .tgl-bar button, .tgl-seg button { border: 0; background: none; color: #334155; padding: 6px 10px; border-radius: 7px; font: 500 12px Inter, system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
 .tgl-shots button:hover, .tgl-bar button:hover { background: #eef2f7; } .tgl-shots button.on, .tgl-bar button.on, .tgl-seg button.on { background: #4338ca; color: #fff; }

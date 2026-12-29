@@ -160,7 +160,7 @@ export function buildTower(name: string, floors: FloorIn[], M: Mats) {
       decorate(b, r, zi, s, lit, big, rows)
       if (big) { P(1, featureX(r), zi + s * 1.0, back); people.push({ x: featureX(r), y: y + 0.02, z: zi + s * 1.04, ry: back, pose: 'sit', seed: hash(r.o.id + 'r'), lit, floor: i }) }
       P(6, R0 - 1.75, zi + s * 0.62, back); P(7, L0 + 0.3, zi + s * 5, side); P(9, L0 + 0.36, zi + s * 3.5, side)
-      const pots: [number, number][] = [[L0 + 0.55, zi + s * 0.6], [R0 - 0.45, zi + s * 4.4], [L0 + 0.5, zi + s * (r.d - 0.5)]]; if (big) pots.push([featureX(r) - 3.75, zi + s * 0.55]); for (const [ax, az] of pots) { P(8, ax, az, 0); for (let g = 0; g < 9; g++) b.add('indoor', leafBlade(), { x: ax, y: 0.36, z: az, ry: R() * 6.28 + g, rx: 0.2 + R() * 0.6 }, ['#3f6b3a', '#4d7d45', '#35603a'][g % 3], lit) }
+      const pots: [number, number][] = [[L0 + 0.72, zi + s * 0.72], [R0 - 0.8, zi + s * 4.4], [L0 + 0.8, zi + s * (r.d - 0.8)]]; if (big) pots.push([featureX(r) - 3.75, zi + s * 0.55]); for (const [ax, az] of pots) { P(8, ax, az, 0); for (let g = 0; g < 9; g++) b.add('indoor', leafBlade(), { x: ax, y: 0.36, z: az, ry: R() * 6.28 + g, rx: 0.2 + R() * 0.6 }, ['#3f6b3a', '#4d7d45', '#35603a'][g % 3], lit) }
       // someone walking between the desks and the corridor
       if (q % 2 === 0 || r.o.staff > 4) { const wz = zi + s * (r.d - 2.1 - rows * dz + 0.9), a = new THREE.Vector3(r.x - r.w / 2 + 1, y + 0.02, wz), e = new THREE.Vector3(r.x + r.w / 2 - 3.6, y + 0.02, wz); people.push({ x: a.x, y: a.y, z: a.z, ry: 0, pose: 'walk', seed: hash(r.o.id + 'w'), lit, floor: i, path: [a, e], speed: 0.95 }) }
     })

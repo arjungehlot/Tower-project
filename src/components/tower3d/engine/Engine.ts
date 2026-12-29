@@ -28,7 +28,9 @@ const Q: Record<Quality, { dpr: number; shadow: number; msaa: number; ao: boolea
   high: { dpr: 2, shadow: 4096, msaa: 4, ao: true, bloom: true, grass: 60000, near: 48, mid: 170, probe: 256, every: 1, far: 3200 },
 }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), sm = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }, near = (t: number, c: number) => t + Math.PI * 2 * Math.round((c - t) / (Math.PI * 2))
-interface Step { dur: number; from: Cam; to: Cam; path?: THREE.Vector3[]; ride?: [number, number]; doors?: (u: number) => number; text: string }
+type P3 = [number, number, number]
+/** a film shot: the camera glides along `cam` (curve through 2–3 points), looking at `look` (1 = the visitor, 0 = a fixed point) */
+interface Step { dur: number; cam: P3[]; aim: P3[]; look: [number, number]; fov: [number, number]; cut?: boolean; path?: THREE.Vector3[]; ride?: [number, number]; doors?: (u: number) => number; text: string }
 interface Trip { i: number; t: number; fi: number; steps: Step[]; done: () => void }
 /** camera at p looking at q */
 const eye = (p: [number, number, number], q: [number, number, number]): Cam => { const dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2], dist = Math.hypot(dx, dy, dz); return { x: q[0], y: q[1], z: q[2], yaw: Math.atan2(dx, dz), pitch: Math.asin(dy / dist), dist } }
@@ -53,7 +55,7 @@ export class Engine {
     this.q = q; const c = Q[q]
     this.r = new THREE.WebGLRenderer({ antialias: q === 'low', powerPreference: 'high-performance', stencil: false }); const r = this.r
     r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none'; host.prepend(r.domElement)
-    r.domElement.addEventListener('webglcontextlost', this.lost); this.pm = new THREE.PMREMGenerator(r); this.M = makeMaterials()
+    this.fade.style.cssText = 'position:absolute;inset:0;background:#05070b;opacity:0;pointer-events:none;z-index:1'; r.domElement.after(this.fade); r.domElement.addEventListener('webglcontextlost', this.lost); this.pm = new THREE.PMREMGenerator(r); this.M = makeMaterials()
     this.scene.fog = this.fog; this.scene.add(this.sky.mesh, this.sun, this.sun.target, this.hemi, this.crowd.group, this.dressing, this.flora.group, this.inside); this.skyScene.add(this.skyEnv.mesh); this.skyEnv.u.uDisc.value = 0
     this.sun.castShadow = true; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.06; this.sun.shadow.mapSize.set(c.shadow, c.shadow)
     const hm = new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }); this.hl = new THREE.Mesh(new THREE.BoxGeometry(W + 1.4, FH, D + 1.4), hm); this.hl.visible = false; this.hl.renderOrder = 6; this.scene.add(this.hl)
@@ -138,7 +140,9 @@ export class Engine {
     const r = this.room; if (!r) return; this.lastRoom = r; const s = Math.sign(r.z), z = (v: number) => s * (CORR + v), big = r.w >= 11 && r.o.status === 'Occupied', ex = big ? featureX(r) - 0.3 : doorX(r) + 1.6, V = (x: number, q: number) => new THREE.Vector3(x, y, q), back = s > 0 ? Math.PI : 0
     const m = this.spawn(ex, y, z(3.2)); Object.assign(m, { floor: this.fi, s: 1, ry: back, pose: 'stand', path: undefined }); this.walk = null
     // came along the corridor: finish the walk inside, up to the reception
-    if (this.inside2 === r.o.id) { this.inside2 = null; const p = [V(doorX(r), z(-0.9)), V(doorX(r), z(1.6)), V(doorX(r) + 0.9, z(3.1)), V(ex, z(3.2))]; Object.assign(m, { x: p[0].x, z: p[0].z }); let L = 0; for (let i = 1; i < p.length; i++) L += p[i].distanceTo(p[i - 1]); this.go(p, clamp(L / 2.1, 2, 4.2), null, back) }
+    if (this.inside2 === r.o.id) { this.inside2 = null; const p = [V(doorX(r), z(-0.9)), V(doorX(r), z(1.6)), V(doorX(r) + 0.9, z(3.1)), V(ex, z(3.2))]; Object.assign(m, { x: p[0].x, z: p[0].z }); let L = 0; for (let i = 1; i < p.length; i++) L += p[i].distanceTo(p[i - 1]); this.go(p, clamp(L / 2.1, 2, 4.2), null, back)
+      // reverse shot from inside as he comes through the door, then the camera cranes up to the full office
+      this.cur = eye([doorX(r) + 2.7, y + 1.75, z(4.9)], [doorX(r) + 0.2, y + 1.45, z(0.4)]); this.goal.yaw = near(this.goal.yaw, this.cur.yaw); this.lens(36); this.craneAt = this.t + 0.5 }
   }
   private lastRoom: Room | null = null
   /** floor view: walk from the lift hall to the office door, then `done` opens the office and the walk goes on inside */
@@ -152,22 +156,40 @@ export class Engine {
     const T = this.tower; if (this.view !== 'tower' || !T || !T.floors[fi]) return done(); this.stopTour(); this.hl.visible = false
     const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), l = T.lifts[0], y = floorY(fi), name = this.data[fi].name, ride = clamp(1.6 + fi * 0.22, 1.8, 3.6), lob = 0.53
     const steps: Step[] = [
-      { dur: 2.3, text: `${this.name} · Gate 1 entry`, path: [V(-13.1, 0.05, 67.5), V(-13.1, 0.05, 60.4)], from: eye([-21, 2.3, 74.5], [-14.8, 3.5, 63.5]), to: eye([-19, 2.2, 72.4], [-14.2, 3, 61.5]) },
-      { dur: 2.7, text: 'Main entrance', path: [V(-1.8, 0.06, 24.5), V(-0.85, 0.06, 19.9), V(-0.8, 0.53, 18.4), V(-0.8, 0.53, 13)], from: eye([4.4, 2.5, 27.4], [-0.8, 2.5, 17]), to: eye([2.2, 2.3, 23.4], [-0.8, 2, 13.5]) },
-      { dur: 2.9, text: 'Lobby · to the lift', path: [V(-11.5, lob, 0.5), V(-18.6, lob, -3.6), V(-20.4, lob, l.z), V(l.x, lob + 0.12, l.z)], doors: (u) => sm(0.1, 0.45, u), from: eye([-9, 2.7, 4.4], [-18.5, 1.6, -3]), to: eye([-14.6, 2.4, 0.4], [-22.4, 1.6, -4.2]) },
-      { dur: ride, text: `Lift to ${name}`, ride: [0.55, y + 0.05], doors: (u) => 1 - sm(0, 0.14, u), from: eye([-W / 2 - 10.5, 3.4, 3.5], [l.x, 1.9, l.z]), to: eye([-W / 2 - 8.5, y + 2.6, 2], [l.x, y + 1.3, l.z]) },
-      { dur: 2.1, text: name, path: [V(l.x, y + 0.15, l.z), V(-20.6, y + 0.03, l.z), V(-19, y + 0.03, -1.6), V(-W / 2 + CORE - 1, y + 0.03, 0)], ride: [y + 0.05, y + 0.05], doors: (u) => sm(0, 0.22, u), from: eye([-18.4, y + 2.35, 2.6], [-22.6, y + 1.25, l.z]), to: eye([-18.2, y + 2.4, 3], [-20.4, y + 1.1, -2.4]) }]
+      // crane: down over the trees with the whole tower in frame, settling behind the visitor at the gate
+      { dur: 4.2, text: `Going to ${name}`, path: [V(-13.1, 0.05, 68.6), V(-13.1, 0.05, 60.4)], cam: [[-52, 27, 116], [-38, 15, 92], [-20.4, 2.5, 74]], aim: [[2, y * 0.62 + 8, 0], [-14.6, 3.3, 62]], look: [0, 0.12], fov: [46, 38] },
+      // low tracking shot up to the doors
+      { dur: 3, text: 'Main entrance', cut: true, path: [V(-1.8, 0.06, 24.5), V(-0.85, 0.06, 19.9), V(-0.8, 0.53, 18.4), V(-0.8, 0.53, 13)], cam: [[-5.4, 1.65, 26.6], [-3.4, 1.7, 21.6]], aim: [[-0.6, 3.2, 15], [-0.8, 2.2, 13]], look: [0.55, 0.8], fov: [40, 34] },
+      // lobby: gliding sideways with him
+      { dur: 3, text: 'Lobby', cut: true, path: [V(-11.5, lob, 0.5), V(-18.6, lob, -3.6), V(-20.4, lob, l.z), V(l.x, lob + 0.12, l.z)], doors: (u) => sm(0.1, 0.45, u), cam: [[-9.6, 1.9, 6.2], [-13, 1.8, 4], [-16.2, 1.85, 0.6]], aim: [[-15, 1.6, 0], [l.x, 1.5, l.z]], look: [0.9, 0.75], fov: [38, 32] },
+      // lift: the camera climbs outside the glass and drifts round the corner
+      { dur: ride, text: 'Lift', cut: true, ride: [0.55, y + 0.05], doors: (u) => 1 - sm(0, 0.14, u), cam: [[-W / 2 - 9, 2.4, 6], [-W / 2 - 17, y * 0.55 + 4, 9], [-W / 2 - 9.5, y + 2.1, 0.5]], aim: [[l.x, 1.8, l.z], [l.x, y + 1.4, l.z]], look: [1, 1], fov: [40, 32] },
+      // arrival: he walks out towards the camera, which backs away
+      { dur: 2.4, text: name, cut: true, path: [V(l.x, y + 0.15, l.z), V(-20.6, y + 0.03, l.z), V(-19, y + 0.03, -1.6), V(-W / 2 + CORE - 1, y + 0.03, 0)], ride: [y + 0.05, y + 0.05], doors: (u) => sm(0, 0.22, u), cam: [[-19.2, y + 1.7, 0.2], [-18.6, y + 1.85, 2.9]], aim: [[l.x, y + 1.4, l.z], [-19.5, y + 1.3, -1]], look: [0.8, 1], fov: [36, 40] }]
     const a = steps[0].path![0], m = this.spawn(a.x, a.y, a.z); Object.assign(m, { s: 1.04, floor: undefined }); this.trip = { i: -1, t: 1e9, fi, steps, done }; this.on.trip(true); this.stepTrip(0)
   }
-  skip() { const t = this.trip; if (t) { this.trip = null; this.walk = null; this.on.trip(false); this.on.caption(null); t.done() } else if (this.walk?.end) this.halt(true) }
-  cancel() { if (!this.trip) return; this.trip = null; this.walk = null; this.me = null; this.people(); this.on.trip(false); this.on.caption(null); this.goHome() }
+  skip() { const t = this.trip; if (t) { this.trip = null; this.walk = null; this.fade.style.opacity = '0'; this.craneAt = this.t; this.on.trip(false); this.on.caption(null); t.done() } else if (this.walk?.end) this.halt(true) }
+  cancel() { if (!this.trip) return; this.trip = null; this.walk = null; this.me = null; this.fade.style.opacity = '0'; this.people(); this.on.trip(false); this.on.caption(null); this.goHome() }
+  private craneAt = -99; private fade = document.createElement('div')
+  /** where the visitor is right now */
+  private mePos(o: THREE.Vector3) { const m = this.me!; if (!m.path || !this.walk) return o.set(m.x, m.y, m.z); const p = m.path; let d = this.walk.d, i = 1; while (i < p.length - 1 && d > p[i].distanceTo(p[i - 1])) d -= p[i++].distanceTo(p[i - 1]); return o.lerpVectors(p[i - 1], p[i], clamp(d / Math.max(1e-6, p[i].distanceTo(p[i - 1])), 0, 1)) }
+  private head = new THREE.Vector3()
   private stepTrip(dt: number) {
-    const t = this.trip!, l = this.tower!.lifts[0]; t.t += dt
-    if (t.i < 0 || t.t >= t.steps[t.i].dur) { t.i++; if (t.i >= t.steps.length) return this.skip(); t.t = 0; const s = t.steps[t.i]; this.on.caption(s.text); if (s.path) this.go(s.path, s.dur * 0.97, null); else { this.walk = null; Object.assign(this.me!, { pose: 'stand', path: undefined, x: l.x, z: l.z, ry: -Math.PI / 2 }); this.crowd.refresh() } }
-    const s = t.steps[t.i], u = clamp(t.t / s.dur, 0, 1), k = s.ride ? sm(0.12, 0.94, u) : u; for (const q of ['x', 'y', 'z', 'yaw', 'pitch', 'dist'] as const) this.cur[q] = s.from[q] + ((q === 'yaw' ? near(s.to.yaw, s.from.yaw) : s.to[q]) - s.from[q]) * k; this.goal = { ...this.cur }
+    const t = this.trip!, l = this.tower!.lifts[0]; t.t += dt; let fresh = false
+    if (t.i < 0 || t.t >= t.steps[t.i].dur) { t.i++; fresh = true; if (t.i >= t.steps.length) return this.skip(); t.t = 0; const s = t.steps[t.i]; this.on.caption(s.text); if (s.path) this.go(s.path, s.dur * 0.97, null); else { this.walk = null; Object.assign(this.me!, { pose: 'stand', path: undefined, x: l.x, z: l.z, ry: -Math.PI / 2 }); this.crowd.refresh() } }
+    const s = t.steps[t.i], u = clamp(t.t / s.dur, 0, 1), k = s.ride ? sm(0.12, 0.94, u) : u
     const h = s.ride ? s.ride[0] + (s.ride[1] - s.ride[0]) * k : 0.55; l.car.position.set(l.x, h, l.z); const o = s.doors ? s.doors(u) : 0; l.doors.forEach((d, i) => { d.position.z = (i ? 1 : -1) * o * 1.02 })
-    if (s.ride && !s.path) { this.me!.y = h + 0.13; const f = Math.floor((h - LOBBY + 1) / FH); if (f !== this.at) { this.at = f; this.on.caption(f < 0 ? 'Lift · Lobby' : `Lift · ${this.data[Math.min(f, t.fi)].name}`) } }
+    if (s.ride && !s.path) { this.me!.y = h + 0.13; const f = Math.floor((h - LOBBY + 1) / FH); if (f !== this.at) { this.at = f; this.on.caption(f < 0 ? 'Lobby' : this.data[Math.min(f, t.fi)].name) } }
+    // camera: long take in slow-in / slow-out, a breath of hand-held movement, the look-at trailing the visitor slightly
+    const e = u * 0.35 + sm(0, 1, u) * 0.65, c = s.cam, mix = (a: P3, b: P3, q: number, i: number) => a[i] + (b[i] - a[i]) * q, pos = [0, 1, 2].map((i) => c.length === 2 ? mix(c[0], c[1], e, i) : (1 - e) ** 2 * c[0][i] + 2 * e * (1 - e) * c[1][i] + e * e * c[2][i]) as P3
+    const T = this.t, sway = 0.018 * (1 + pos[1] * 0.02); pos[0] += Math.sin(T * 1.1) * sway; pos[1] += Math.sin(T * 1.7 + 1) * sway
+    const m = this.mePos(this.sv2), H = this.head; m.y += 1.35; if (fresh) H.copy(m); else H.lerp(m, 1 - Math.exp(-dt * 7)); if (s.ride) H.y = m.y
+    const w = s.look[0] + (s.look[1] - s.look[0]) * e, aim = [0, 1, 2].map((i) => mix(s.aim[0], s.aim[1], e, i)) as P3; aim[0] += (H.x - aim[0]) * w; aim[1] += (H.y - aim[1]) * w; aim[2] += (H.z - aim[2]) * w
+    this.cur = eye(pos, aim); this.goal = { ...this.cur }; this.lens(s.fov[0] + (s.fov[1] - s.fov[0]) * e)
+    const last = t.i === t.steps.length - 1; this.fade.style.opacity = String(Math.max(s.cut || t.i === 0 ? 1 - sm(0, t.i ? 0.38 : 0.8, t.t) : 0, last ? 0 : sm(s.dur - 0.26, s.dur - 0.02, t.t)))
   }
+  private sv2 = new THREE.Vector3()
+  private lens(f: number) { if (Math.abs(f - this.camera.fov) < 0.01) return; this.camera.fov = f; this.camera.updateProjectionMatrix() }
   private at = -9
 
   /* ───────── guided tour ───────── */
@@ -187,7 +209,7 @@ export class Engine {
   /* ───────── input ───────── */
   private bind() { const c = this.r.domElement; c.addEventListener('pointerdown', this.down); c.addEventListener('pointermove', this.move); window.addEventListener('pointerup', this.up); c.addEventListener('pointerleave', this.leave); c.addEventListener('wheel', this.wheel, { passive: false }); c.addEventListener('contextmenu', this.ctx) }
   private ctx = (e: Event) => e.preventDefault()
-  private down = (e: PointerEvent) => { if (this.trip) return; this.stopTour(); this.moved = false; this.drag = { x: e.clientX, y: e.clientY, c: { ...this.goal }, pan: e.button === 2 || e.shiftKey }; this.r.domElement.setPointerCapture?.(e.pointerId) }
+  private down = (e: PointerEvent) => { if (this.trip) return; this.craneAt = -99; this.stopTour(); this.moved = false; this.drag = { x: e.clientX, y: e.clientY, c: { ...this.goal }, pan: e.button === 2 || e.shiftKey }; this.r.domElement.setPointerCapture?.(e.pointerId) }
   private move = (e: PointerEvent) => {
     const d = this.drag; if (d) { const dx = e.clientX - d.x, dy = e.clientY - d.y; if (Math.abs(dx) + Math.abs(dy) > 5) this.moved = true; if (!this.moved) return; const g = this.goal, c = d.c
       if (d.pan) { const k = (c.dist * 2 * Math.tan((this.camera.fov * Math.PI) / 360)) / this.host.clientHeight, s = Math.sin(c.yaw), q = Math.cos(c.yaw), lim = this.view === 'tower' ? 260 : 28; g.x = clamp(c.x - dx * k * q - dy * k * s * 1.3, -lim, lim); g.z = clamp(c.z + dx * k * s - dy * k * q * 1.3, -lim, lim) }
@@ -287,7 +309,7 @@ export class Engine {
   }
   tick(dt: number) {
     this.t += dt; this.frame++; const t = this.t, c = this.cur, g = this.goal, T = this.tower
-    if (this.trip) this.stepTrip(dt); else if (this.tour) this.stepTour(dt); else { const k = 1 - Math.exp(-dt * (this.drag ? 14 : 3.4)); for (const q of ['x', 'y', 'z', 'yaw', 'pitch', 'dist'] as const) c[q] += (g[q] - c[q]) * k }
+    if (this.trip) this.stepTrip(dt); else if (this.tour) this.stepTour(dt); else { this.lens(this.camera.fov + (42 - this.camera.fov) * (1 - Math.exp(-dt * 2))); const k = 1 - Math.exp(-dt * (this.drag ? 14 : 0.35 + 3.05 * sm(0, 3.2, t - this.craneAt))); for (const q of ['x', 'y', 'z', 'yaw', 'pitch', 'dist'] as const) c[q] += (g[q] - c[q]) * k }
     if (this.walk && this.me) { const w = this.walk; w.d = Math.min(w.L * 0.998, w.d + dt * w.sp); this.me.t = w.d; if (w.d >= w.L * 0.997) this.halt(true) }
     const cp = Math.cos(c.pitch); this.camera.position.set(c.x + Math.sin(c.yaw) * cp * c.dist, Math.max(1.6, c.y + Math.sin(c.pitch) * c.dist), c.z + Math.cos(c.yaw) * cp * c.dist); this.camera.lookAt(c.x, c.y, c.z); const nr = clamp(c.dist * 0.02, 0.35, 2.5); if (Math.abs(nr - this.camera.near) > 0.05) { this.camera.near = nr; this.camera.updateProjectionMatrix() }
     this.stepEnv(dt); this.flora.update(this.camera.position); this.world.traffic(t); this.world.water.material.normalMap!.offset.set(t * 0.03, t * 0.021)
@@ -313,7 +335,7 @@ export class Engine {
   freeze() { cancelAnimationFrame(this.raf); this.dead = true }
   dispose() {
     this.dead = true; cancelAnimationFrame(this.raf); const c = this.r.domElement; c.removeEventListener('pointerdown', this.down); c.removeEventListener('pointermove', this.move); window.removeEventListener('pointerup', this.up); c.removeEventListener('pointerleave', this.leave); c.removeEventListener('wheel', this.wheel); c.removeEventListener('contextmenu', this.ctx); c.removeEventListener('webglcontextlost', this.lost)
-    this.tower?.dispose(); this.world?.dispose(); this.flora.dispose(); this.mead?.dispose(); this.crowd.dispose(); this.M.dispose(); this.grassTex?.dispose(); disposeTree(this.scene); disposeTree(this.skyScene); this.atm.tex.dispose(); this.composer?.dispose(); this.ao?.dispose(); this.bloom?.dispose(); this.envRT?.dispose(); this.probeRT?.dispose(); this.cube?.renderTarget.dispose(); this.pm.dispose(); this.r.dispose(); c.remove()
+    this.tower?.dispose(); this.world?.dispose(); this.flora.dispose(); this.mead?.dispose(); this.crowd.dispose(); this.M.dispose(); this.grassTex?.dispose(); disposeTree(this.scene); disposeTree(this.skyScene); this.atm.tex.dispose(); this.composer?.dispose(); this.ao?.dispose(); this.bloom?.dispose(); this.envRT?.dispose(); this.probeRT?.dispose(); this.cube?.renderTarget.dispose(); this.pm.dispose(); this.r.dispose(); c.remove(); this.fade.remove()
   }
 }
 export { SEASONS, WEATHERS }

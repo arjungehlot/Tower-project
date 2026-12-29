@@ -89,13 +89,15 @@ export default function TowerGL({ towers, floors, offices, tenantName, live, onO
   const stop = { onPointerDown: (e: React.PointerEvent) => e.stopPropagation() }
   return (
     <div className="t3">
-      <div ref={stage} className="t3-stage tgl-stage">
+      <div ref={stage} className={`t3-stage tgl-stage ${trip ? 'film' : ''}`}>
         {!ready && <div className="tgl-load"><i /><span>Preparing the township…</span></div>}
         {labels.filter((l) => l.show).map((l) => <button key={l.id} className={`tgl-tag ${l.id === '_guide' ? 'guide' : ''}`} style={{ transform: `translate(${l.x.toFixed(1)}px,${l.y.toFixed(1)}px) translate(-50%,-100%)` }} onClick={() => l.id !== '_guide' && goOffice(l.id)}><i style={{ background: l.color }} />{l.text}</button>)}
 
         <div className="t3-hud" style={{ left: 14, top: 14 }}><span className="t3-chip dark">{view === 'tower' ? (hov ? `${hov.name} · ${occ(hov.id).occ}/${occ(hov.id).n} occupied · click to enter` : `${tower.name} · ${tFloors.length} floors`) : view === 'floor' ? `${floor?.name} · click an office for details` : `Office ${sel?.number}${sel && tenantName(sel.tenantId) ? ' · ' + tenantName(sel.tenantId) : ''} — drag to look around · scroll to zoom`}</span></div>
         {view === 'tower' && !touring && !trip && <div className="tgl-hint">Drag: look around · Scroll: height · Ctrl+scroll: zoom · Right-drag: move</div>}
-        {caption && <div className="tgl-cap">{caption}{trip && <button {...stop} onClick={() => engine.current?.skip()}>Skip</button>}</div>}
+        <div className="tgl-film" aria-hidden={!trip}><i /><i /></div>
+        {caption && !trip && <div className="tgl-cap">{caption}</div>}
+        {trip && <><div className="tgl-title" key={/^(Lobby|Main)/.test(caption ?? '') ? caption : 't'}><small>{tower.name}</small><b>{caption}</b></div><button className="tgl-skip" {...stop} onClick={() => engine.current?.skip()}>Skip</button></>}
 
         {trip ? null : view === 'tower' ? <div className="tgl-shots" {...stop}>{SHOTS.map(([k, l]) => <button key={k} onClick={() => engine.current?.setShot(k)}>{l}</button>)}<button className={touring ? 'on' : ''} onClick={() => (touring ? engine.current?.stopTour() : engine.current?.startTour())}>{touring ? 'Stop tour' : 'Guided tour'}</button></div>
           : <div className="t3-ctrl" style={{ right: 14, top: 14 }}>{view === 'office' && <button className="t3-btn" onClick={() => { setOfficeId(null); setView('floor') }}>← Floor plan</button>}<button className="t3-btn" onClick={toTower}>⌂ Whole tower</button></div>}
