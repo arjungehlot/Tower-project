@@ -61,7 +61,7 @@ function Shell({ roles, layout }: { roles: Role[]; layout: ReactNode }) { return
 export const router = createBrowserRouter([
   { path: '/login', element: <Login /> },
   { path: '/', element: <Home /> },
-  { element: <Shell roles={GRD} layout={<GuardLayout />} />, children: [{ path: '/guard', element: <GuardHome /> }, { path: '/guard/register', element: <VisitorRegister /> }, { path: '/guard/emergency', element: <Emergency /> }] },
+  { element: <Shell roles={GRD} layout={<GuardLayout />} />, children: [{ path: '/guard', element: <GuardHome /> }, { path: '/guard/register', element: <VisitorRegister /> }, { path: '/guard/emergency', element: <Emergency /> }, { path: '/guard/tower', element: <div className="h-[calc(100vh-6.5rem)]"><Tower3DPage /></div> }] },
   { element: <Shell roles={[...ADM, ...SUP, ...OFF, ...OWN, ...STF]} layout={<AppLayout />} />, children: [
     { path: '/dashboard', element: g([...ADM, ...SUP], <Dashboard />) }, { path: '/office', element: g(OFF, <OfficeDashboard />) }, { path: '/owner', element: g(OWN, <OwnerDashboard />) }, { path: '/my-work', element: g(STF, <StaffDashboard />) },
     { path: '/towers', element: g(ADM, <Towers />) }, { path: '/tower-3d', element: g([...ADM, ...SUP], <Tower3DPage />) }, { path: '/floors', element: g(ADM, <Floors />) }, { path: '/floors/:id', element: g(ADM, <FloorDetail />) },

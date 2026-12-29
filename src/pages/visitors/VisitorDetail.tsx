@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, MessageCircle, Mail, Phone, AtSign, IdCard, Users, Clock, LogIn, LogOut, Timer, Building2, MapPin, UserRound, ShieldCheck, DoorClosed, Check, Bell, Briefcase } from 'lucide-react'
+import { useMe } from '@/hooks/useMe'
+import { Route as RouteIcon, ArrowLeft, MessageCircle, Mail, Phone, AtSign, IdCard, Users, Clock, LogIn, LogOut, Timer, Building2, MapPin, UserRound, ShieldCheck, DoorClosed, Check, Bell, Briefcase } from 'lucide-react'
 import { Avatar, Card, Modal, StatusBadge } from '@/components/ui'
 import { VisitorActions } from '@/components/business/VisitorActions'
 import { LiveDuration } from '@/components/business/VisitorCard'
@@ -27,7 +28,7 @@ function Chip({ icon, children }: { icon: ReactNode; children: ReactNode }) {
 }
 
 export default function VisitorDetail() {
-  const { id } = useParams(), L = useLookups(), v = useDb((s) => s.visitors.find((x) => x.id === id)), allMsgs = useDb((s) => s.messages), msgs = allMsgs.filter((m) => m.related === id)
+  const { me } = useMe(), { id } = useParams(), L = useLookups(), v = useDb((s) => s.visitors.find((x) => x.id === id)), allMsgs = useDb((s) => s.messages), msgs = allMsgs.filter((m) => m.related === id)
   if (!v) return <p className="p-6 text-muted">Visitor not found.</p>
   const host = L.host(v.hostId), guard = L.user(v.guardId)
   return <div className="space-y-2.5">
@@ -39,7 +40,7 @@ export default function VisitorDetail() {
           <div className="flex flex-wrap items-center gap-2"><h1 className="text-lg font-bold leading-tight">{v.name}</h1><StatusBadge status={v.status} /><span className="rounded-md bg-subtle px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-muted">{v.id.toUpperCase()}</span></div>
           <div className="mt-1.5 flex flex-wrap gap-1.5"><Chip icon={<Phone size={12} className="text-ok" />}>{v.mobile}</Chip>{v.email && <Chip icon={<AtSign size={12} className="text-info" />}>{v.email}</Chip>}<Chip icon={<IdCard size={12} className="text-vis" />}>{v.idType} · {v.idNumber}</Chip></div>
         </div>
-        <div className="flex flex-wrap gap-2 pb-0.5"><VisitorActions v={v} size="sm" /></div>
+        <div className="flex flex-wrap gap-2 pb-0.5">{['SUPER_ADMIN', 'ADMIN', 'SUPERVISOR'].includes(me?.role ?? '') && ['PENDING', 'APPROVED', 'INSIDE'].includes(v.status) && <Link to={`/tower-3d?visitor=${v.id}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-medium hover:bg-subtle"><RouteIcon size={14} />Show route in 3D</Link>}<VisitorActions v={v} size="sm" /></div>
       </div>
       <div className="grid grid-cols-2 gap-2 border-t bg-subtle/30 p-2.5 md:grid-cols-4">
         <Stat icon={<LogIn size={15} />} label="Entry" value={v.entryAt ? fmtTime(v.entryAt) : ''} tone="text-ok" bg="from-ok/10" />

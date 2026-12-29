@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { BadgeCheck, DoorOpen, Building2, MapPin, User, Phone } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Route as RouteIcon, BadgeCheck, DoorOpen, Building2, MapPin, User, Phone } from 'lucide-react'
 import { Avatar, Button, Modal } from '@/components/ui'
 import { useDb } from '@/store/db'
 import { useMe } from '@/hooks/useMe'
@@ -11,7 +12,7 @@ const KEY = 'guardSeenApproved'
 
 /** Security desk: pops up whenever a visitor newly gets approved by their host, so the guard can let them in. */
 export function ApprovedVisitorPrompt() {
-  const { me, can } = useMe(), L = useLookups(), visitors = useDb((s) => s.visitors)
+  const nav = useNavigate(), { me, can } = useMe(), L = useLookups(), visitors = useDb((s) => s.visitors)
   const [seen, setSeen] = useState<string[]>(() => storage.get<string[]>(KEY) ?? visitors.filter((v) => v.status === 'APPROVED').map((v) => v.id))
   useEffect(() => { storage.set(KEY, seen) }, [seen])
   // Another tab (e.g. the office user approving) writes visitors to localStorage — pick it up live.
@@ -23,7 +24,7 @@ export function ApprovedVisitorPrompt() {
   const close = () => v && setSeen((s) => [...s, v.id])
   const off = L.office(v?.officeId), ten = L.tenant(off?.tenantId), host = L.host(v?.hostId)
   return <Modal open={!!v} onClose={close} title="Visitor approved" size="sm"
-    footer={v && <><Button onClick={close}>Later</Button>{can('visitors', 'exit') && <Button variant="primary" icon={<DoorOpen size={14} />} onClick={() => { vs.allowEntry(v.id); close() }}>Allow entry</Button>}</>}>
+    footer={v && <><Button onClick={close}>Later</Button><Button icon={<RouteIcon size={14} />} onClick={() => { close(); nav(`/guard/tower?visitor=${v.id}`) }}>Show route</Button>{can('visitors', 'exit') && <Button variant="primary" icon={<DoorOpen size={14} />} onClick={() => { vs.allowEntry(v.id); close() }}>Allow entry</Button>}</>}>
     {v && <>
       <div className="mb-3 flex items-center gap-3 rounded-xl bg-gradient-to-r from-ok/10 to-surface p-3 ring-1 ring-ok/20">
         {v.photo ? <img src={v.photo} alt={v.name} className="h-14 w-14 rounded-xl object-cover" /> : <Avatar name={v.name} size={56} />}

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { photoSets } from './real'
 import { canvas, makeTextures, patch, rnd, sign, tex } from './shared'
 
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o })
@@ -20,7 +21,7 @@ function facade(kind: number, seed: number) {
 }
 
 export function makeMaterials() {
-  const t = makeTextures()
+  const t = makeTextures(), p = photoSets()
   const m = {
     // ground
     asphalt: patch(std({ map: rep(t.asphalt, 5), normalMap: rep(t.nAsphalt, 5), roughness: 0.93 }), { wet: 1, macro: 'hard' }),
@@ -35,13 +36,14 @@ export function makeMaterials() {
     dark: std({ color: 0x2a3036, roughness: 0.45, metalness: 0.5 }),
     spandrel: std({ color: 0x24394a, roughness: 0.12, metalness: 0.75 }),
     glass: patch(new THREE.MeshStandardMaterial({ color: 0x1d5f8a, roughness: 0.025, metalness: 0.7, transparent: true, opacity: 0.46, depthWrite: false }), { glass: true }),
-    clear: patch(new THREE.MeshStandardMaterial({ color: 0xbfd4dc, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }), { glass: true }),
+    clear: patch(new THREE.MeshStandardMaterial({ color: 0xbfd4dc, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide }), { glass: true }),
     window: patch(std({ color: 0x31434f, roughness: 0.08, metalness: 0.6, emissive: 0xffc98a, emissiveIntensity: 0.55 }), { lamp: 1 }),
     windowOff: std({ color: 0x31434f, roughness: 0.08, metalness: 0.6 }),
     // interior
     indoor: patch(std({ roughness: 0.75 }), { indoor: true }),
-    carpet: patch(std({ map: rep(t.carpet, 4), roughness: 0.96 }), { indoor: true }),
-    wood: patch(std({ map: rep(t.wood, 1.6), roughness: 0.5 }), { indoor: true }),
+    carpet: patch(std(p.carpet), { indoor: true }), wood: patch(std(p.wood), { indoor: true }), walnut: patch(std(p.walnut), { indoor: true, shade: 0.5 }),
+    marble: patch(std(p.marble), { indoor: true, shade: 0.42 }), granite: patch(std(p.granite), { indoor: true, shade: 0.4 }), leather: patch(std(p.leather), { indoor: true, shade: 0.5 }), wall: patch(std({ roughness: 0.85 }), { indoor: true, shade: 0.4 }),
+    steel: patch(std({ roughness: 0.3, metalness: 0.85 }), { indoor: true, shade: 0.55 }),
     panel: patch(std({ color: 0xffffff, emissive: 0x000000, roughness: 1 }), { indoor: true }),
     // lights
     lampHead: patch(std({ color: 0xdedad0, emissive: 0xffd9a8, emissiveIntensity: 9 }), { lamp: 1 }),

@@ -10,7 +10,7 @@ export const U = {
 export const rnd = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 export const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0 }
 
-interface Patch { wet?: number; macro?: 'grass' | 'hard'; indoor?: boolean; lamp?: number; wind?: 'leaf' | 'leafB' | 'grass'; glass?: boolean }
+interface Patch { wet?: number; macro?: 'grass' | 'hard'; indoor?: boolean; shade?: number; lamp?: number; wind?: 'leaf' | 'leafB' | 'grass'; glass?: boolean }
 /** Extends a standard PBR material: rain-wet surfaces with puddles, large-scale colour variation, indoor lighting, wind + season tint, view-dependent glass. */
 export function patch<T extends THREE.MeshStandardMaterial>(mat: T, p: Patch): T {
   mat.onBeforeCompile = (s) => {
@@ -53,7 +53,10 @@ export function patch<T extends THREE.MeshStandardMaterial>(mat: T, p: Patch): T
         if(gPud>0.){ vec2 rp=vWP.xz*5.; float rr=0.; vec2 rc=floor(rp); float rt=fract(uTime*1.4+h21(rc)); vec2 rd=fract(rp)-.5; float rl=length(rd); rr=sin((rl-rt*.5)*60.)*smoothstep(.12,.0,abs(rl-rt*.5))*(1.-rt)*uRain;
           vec3 pn=normalize(nonPerturbedNormal+mat3(viewMatrix)*vec3(rd.x,0.,rd.y)*rr*.5); normal=normalize(mix(normal,pn,gPud)); }`)
     if (p.indoor) f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        diffuseColor.rgb*=uInner; float hh=clamp(fract((vWP.y-5.6)/4.)*1.1,0.,1.); totalEmissiveRadiance+=diffuseColor.rgb*vLit*uIndoor*mix(.62,1.12,hh)*mix(vec3(1.),vec3(1.06,.95,.80),uLamp);`)
+        diffuseColor.rgb*=uInner; float hh=vWP.y<5.55?clamp(vWP.y/5.55,0.,1.):clamp(fract((vWP.y-5.6)/4.)*1.1,0.,1.); totalEmissiveRadiance+=diffuseColor.rgb*vLit*uIndoor*mix(.62,1.12,hh)*mix(vec3(1.),vec3(1.06,.95,.80),uLamp);`)
+    // rooms deep inside the building get little of the blue sky light and more of the warm lamps
+    if (p.shade) f = f.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+        iblIrradiance*=vec3(1.,.93,.84)*${p.shade.toFixed(2)}; radiance*=vec3(1.,.95,.88)*${Math.min(1, p.shade * 1.5).toFixed(2)};`).replace('totalEmissiveRadiance+=diffuseColor.rgb*vLit*uIndoor', 'totalEmissiveRadiance+=diffuseColor.rgb*vLit*uIndoor*vec3(1.42,1.32,1.17)')
     if (p.lamp) f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance*=uLamp;`)
     // glass: clear when you look straight through it, mirror-like at an angle, and never dims its own highlights

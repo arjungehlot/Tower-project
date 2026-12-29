@@ -3,9 +3,19 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { patch, rnd } from './shared'
 
 export type Pose = 'sit' | 'stand' | 'walk'
-export interface Person { x: number; y: number; z: number; ry: number; pose: Pose; seed: number; lit: number; floor?: number; path?: THREE.Vector3[]; speed?: number; s?: number; loop?: boolean; guide?: boolean; stride?: number; t?: number; hidden?: boolean }
+export interface Person { x: number; y: number; z: number; ry: number; pose: Pose; seed: number; lit: number; floor?: number; path?: THREE.Vector3[]; speed?: number; s?: number; loop?: boolean; guide?: boolean; stride?: number; t?: number; hidden?: boolean; real?: boolean; act?: string }
 
 const SKIN = ['#c68a63', '#a96f4a', '#d9a47c', '#8a5637', '#b97f58', '#e0b48f'], SHIRT = ['#e8eaee', '#9db4cf', '#2f4b6e', '#6b7785', '#7d3140', '#3d5c4b', '#c9b79c', '#1f2933', '#b7c4b0', '#54678f'], PANT = ['#1f2530', '#2c3440', '#4a443d', '#39424f', '#151a22'], HAIR = ['#14100d', '#211812', '#2c1f16', '#0d0b0a', '#6b625a']
+
+/** looks of a person, fixed by the seed */
+const seen = new WeakMap<Person, ReturnType<typeof dress>>()
+const dress = (p: Person) => { const r = rnd(p.seed); return { female: r() < 0.42, skin: SKIN[(r() * 6) | 0], shirt: SHIRT[(r() * 10) | 0], pant: PANT[(r() * 5) | 0], hair: HAIR[(r() * 5) | 0], sleeve: r() < 0.6, size: 0.97 + r() * 0.06, ph: r() * 6.28 } }
+export const looks = (p: Person) => { let l = seen.get(p); if (!l) seen.set(p, (l = dress(p))); return l }
+/** where somebody is at time t, following their path */
+export function whereIs(p: Person, t: number, o: { x: number; y: number; z: number; ry: number; moving: boolean }) {
+  o.x = p.x; o.y = p.y; o.z = p.z; o.ry = p.ry; o.moving = false; if (!p.path || p.pose !== 'walk') return o
+  const L = pathLen(p.path), d = (p.t ?? 0) + t * (p.speed ?? 1.25) + looks(p).ph * 9, q = d % (2 * L), back = !p.loop && q > L; at(p.path, p.loop ? d % L : back ? 2 * L - q : q, V, V2); o.x = V.x; o.y = V.y; o.z = V.z; o.ry = Math.atan2(V2.x, V2.z) + (back ? Math.PI : 0); o.moving = true; return o
+}
 
 const smooth = (g: THREE.BufferGeometry) => { const n = g.index ? g.toNonIndexed() : g; return n }
 function lathe(pts: [number, number][], sx: number, sz: number, seg = 10) { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg); g.scale(sx, 1, sz); return smooth(g) }
@@ -50,7 +60,7 @@ export class Crowd {
   }
   private put(k: string, m: THREE.Matrix4, c: string, lit: number) { const im = this.meshes.get(k)!, i = this.n[k]++; im.setMatrixAt(i, m); im.setColorAt(i, C.set(c)); (im.geometry.attributes.aLit as THREE.BufferAttribute).setX(i, lit) }
   private draw(p: Person, t: number) {
-    const r = rnd(p.seed), female = r() < 0.42, skin = SKIN[(r() * 6) | 0], shirt = p.guide ? '#1d4ed8' : SHIRT[(r() * 10) | 0], pant = PANT[(r() * 5) | 0], hair = HAIR[(r() * 5) | 0], sleeve = r() < 0.6, s = (p.s ?? 1) * (female ? 0.95 : 1) * (0.97 + r() * 0.06), ph = r() * 6.28
+    const l = looks(p), { female, skin, pant, hair, sleeve, ph } = l, shirt = p.guide ? '#1d4ed8' : l.shirt, s = (p.s ?? 1) * (female ? 0.95 : 1) * l.size
     let x = p.x, y = p.y, z = p.z, ry = p.ry, walk = 0
     if (p.path && p.pose === 'walk') {
       const L = pathLen(p.path), sp = p.speed ?? 1.25, d = p.guide ? p.t ?? 0 : (p.t ?? 0) + t * sp + ph * 9, k = p.loop ? d % L : (() => { const q = d % (2 * L); return q > L ? 2 * L - q : q })(), back = !p.loop && d % (2 * L) > L
@@ -72,7 +82,7 @@ export class Crowd {
   /** `near`: people within view distance get animated; the rest keep their pose */
   update(t: number) {
     if (this.dirty) { this.dirty = false; if (!this.meshes.size || this.meshes.get('torso')!.instanceMatrix.count < this.people.length) this.alloc()
-      const v = this.people.filter((p) => !p.hidden && this.visible(p)); const mv = (p: Person) => p.pose === 'walk' || !!p.guide; this.still = v.filter((p) => !mv(p)); this.moving = v.filter(mv)
+      const v = this.people.filter((p) => !p.hidden && !p.real && this.visible(p)); const mv = (p: Person) => p.pose === 'walk' || !!p.guide; this.still = v.filter((p) => !mv(p)); this.moving = v.filter(mv)
       for (const k of KEYS) this.n[k] = 0; this.still.forEach((p) => this.draw(p, t)); this.nStatic = { ...this.n }
       this.finish(true) }
     for (const k of KEYS) this.n[k] = this.nStatic[k]
